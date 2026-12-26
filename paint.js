@@ -16,6 +16,11 @@
     .corner { position:fixed; top:calc(env(safe-area-inset-top) + 10px); width:66px; height:66px; flex:none; z-index:4;
               border-radius:50%; background:#fff; box-shadow:0 4px 0 rgba(0,0,0,.18); font-size:34px; line-height:66px; }
     .corner.armed { animation:hop .45s infinite; background:#ffe27a; }
+    #menu { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center;
+            gap:4vh; background:linear-gradient(#aee2ff 0 76%, #8fd16a 76%); }
+    #menu.off { display:none; }
+    #menu button { flex:none; max-width:none; width:min(58vw, 24vh); height:min(58vw, 24vh); border-radius:36px; background:#fff;
+                   font-size:min(30vw, 13vh); box-shadow:0 8px 0 rgba(0,0,0,.18); }
     #painting { position:fixed; inset:0; z-index:3; display:none; flex-direction:column; background:#fff7e8;
                 padding:calc(env(safe-area-inset-top) + 84px) 8px calc(env(safe-area-inset-bottom) + 12px); }
     #painting.on { display:flex; }
@@ -37,14 +42,16 @@
     b.setAttribute("aria-label", label);
     return b;
   }
-  const open = corner("paint", "🎨", "left");
+  const home = corner("home", "🏠", "left");
   const screen = document.createElement("div");
   screen.id = "painting";
   screen.innerHTML = `<svg id="canvas" viewBox="0 0 300 300"></svg><div id="palette"></div>`;
-  const back = corner("back to picnic", "🧺", "left");
+  const back = corner("home from painting", "🏠", "left");
   const next = corner("next animal", "➡️", "right");
   screen.append(back, next);
-  document.body.append(open, screen);
+  const menu = document.createElement("div");
+  menu.id = "menu";
+  document.body.append(home, screen, menu);
   const canvas = screen.querySelector("#canvas");
   const palette = screen.querySelector("#palette");
   let chosen = "pink", done = false;
@@ -147,16 +154,20 @@
     palette.append(b);
   }
 
-  twice(open, () => {
-    if (busy) return;
-    screen.classList.add("on");
-    open.style.display = "none";
-    draw();
-  });
-  twice(back, () => {
-    screen.classList.remove("on");
-    open.style.display = "";
-    show(); hide();
-  });
+  // Start screen: one tap picks what to do.
+  function choice(label, symbol, action) {
+    const button = document.createElement("button");
+    button.textContent = symbol;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("pointerdown", () => { wake(); pop(); });
+    button.addEventListener("click", action);
+    menu.append(button);
+  }
+  choice("feed the animals", "🐰", () => { menu.classList.add("off"); show(); hide(); });
+  choice("paint the animals", "🎨", () => { menu.classList.add("off"); screen.classList.add("on"); draw(); });
+  choice("drive the car", "🚗", () => { location.href = "road.html"; });
+
+  twice(home, () => { if (!busy) menu.classList.remove("off"); });
+  twice(back, () => { screen.classList.remove("on"); menu.classList.remove("off"); });
   twice(next, () => { index = nextAnimal(); draw(); play(); });
 })();

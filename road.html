@@ -112,6 +112,8 @@ function disc(colour, x, y, r) {
 // a point on the road: l is a lane number, the edges are -0.5 and 2.5
 const spot = (l, z) => [xAt(l, z), yAt(z)];
 const tiltSpot = () => [W - 80, H * .13];
+const homeSpot = () => [80, H * .13];
+let homeArmed = 0;
 
 function draw() {
   g.fillStyle = "#aee2ff"; g.fillRect(0, 0, W, H);
@@ -166,6 +168,11 @@ function drawDashboard() {
   disc("#e8453c", 0, 0, R * .32); emoji("📣", 0, R * .14, R * .3);
   g.restore();
 
+  // home: two taps, so a stray one does not end the drive
+  const [hx, hy] = homeSpot(), armed = performance.now() < homeArmed;
+  disc(armed ? "#ffe27a" : "#fff", hx, hy, armed ? 30 + Math.sin(performance.now() / 90) * 3 : 26);
+  emoji("🏠", hx, hy + 15, 28);
+
   // tilt steering switch, for a grown-up
   const [tx, ty] = tiltSpot();
   disc(tilting ? "#ffe27a" : "rgba(255,255,255,.85)", tx, ty, 24);
@@ -193,6 +200,12 @@ canvas.addEventListener("pointerdown", ev => {
   wake();
   const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
   if (Math.hypot(x - tx, y - ty) < 34) return; // handled by the click below
+  const [hx, hy] = homeSpot();
+  if (Math.hypot(x - hx, y - hy) < 40) {
+    if (performance.now() < homeArmed) location.href = "./";
+    else { homeArmed = performance.now() + 2000; tone(660); }
+    return;
+  }
   if (Math.hypot(x - W/2, y - H * .95) < H * .2) { hop = 1; honk(); }
   else lane = Math.max(0, Math.min(2, lane + (x < W/2 ? -1 : 1)));
 });

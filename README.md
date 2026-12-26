@@ -1,6 +1,6 @@
 # Animal Picnic
 
-A tap-only game for a 3 year old: find the hidden food and feed the animals. No ads, purchases, tracking or links.
+A tap-only game for a 3 year old: feed the animals, paint them, or drive the animal taxi. No ads, purchases, tracking or links.
 
 **Play:** https://vinay-avadhutatech.github.io/animal-picnic/
 
