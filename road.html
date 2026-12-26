@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Animal Taxi</title>
+<style>
+  * { margin:0; padding:0; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; touch-action:none; background:#aee2ff; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #tilt { position:fixed; right:10px; top:calc(env(safe-area-inset-top) + 74px); width:48px; height:48px; border:0;
+          border-radius:50%; background:#fff; font-size:24px; opacity:.85; }
+  #tilt.on { background:#ffe27a; }
+</style>
+</head>
+<body>
+<canvas id="road"></canvas>
+<button id="tilt" aria-label="tilt steering, for a grown-up">📱</button>
+<script>
+"use strict";
+const canvas = document.getElementById("road"), g = canvas.getContext("2d");
+const tiltButton = document.getElementById("tilt");
+const FRIENDS = ["🐰","🐸","🐻","🐶","🐱","🐷","🐼","🐵","🐮","🐧"];
+const SEATS = 5, CAR_Z = .05, SPEED = .2;
+let W, H, horizon;
+let lane = 1, carLane = 1, hop = 0, travelled = 0, spawnIn = .5, spawned = 0, party = 0;
+let things = [], riders = [], scenery = [], audio, level = null;
+
+function resize() {
+  const ratio = window.devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight; horizon = H * .3;
+  canvas.width = W * ratio; canvas.height = H * ratio;
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+// z runs from 1 (far away) to 0 (right in front)
+const near = z => 1 / (1 + z * 6);
+const yAt = z => horizon + (H * .93 - horizon) * near(z);
+const xAt = (l, z) => W / 2 + (l - 1) * W * .31 * near(z);
+
+function wake() {
+  if (!audio) {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audio.state !== "running") audio.resume();
+}
+function tone(freq, delay=0, length=.15, type="square") {
+  if (!audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), v = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  v.gain.setValueAtTime(.1, t); v.gain.exponentialRampToValueAtTime(.001, t + length);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + length + .02);
+}
+const honk = () => { tone(392); tone(392, .2); };
+const cheer = () => [523,659,784,1047,784,1047].forEach((f,i) => tone(f, i*.13, .2, "triangle"));
+
+function spawn() {
+  // two animals, then one other car
+  const isCar = ++spawned % 3 === 0;
+  const free = FRIENDS.filter(f => !riders.includes(f));
+  things.push({ z:1, lane:Math.random()*3|0, x:null, car:isCar,
+                face: isCar ? ["🚙","🚕","🚌","🚒"][Math.random()*4|0] : free[Math.random()*free.length|0] });
+}
+
+function update(dt) {
+  carLane += (lane - carLane) * Math.min(1, dt * 7);
+  hop = Math.max(0, hop - dt * 2);
+  travelled += dt * SPEED;
+  if (party > 0) {
+    if ((party -= dt) <= 0) { riders = []; things = []; spawnIn = .5; }
+    return;
+  }
+  if ((spawnIn -= dt) <= 0) { spawn(); spawnIn = 1.8; }
+  if (Math.random() < dt * 3) scenery.push({ z:1, side:Math.random() < .5 ? -1 : 1, face:["🌳","🌲","🌷","🏠","🌻"][Math.random()*5|0] });
+  for (const s of scenery) s.z -= SPEED * dt;
+  scenery = scenery.filter(s => s.z > -.05);
+
+  for (const t of things) {
+    t.z -= SPEED * dt * (t.car ? .7 : 1);
+    if (t.x === null) t.x = t.lane;
+    // other cars politely pull off the road; nobody ever crashes
+    if (t.car && !t.away && t.z < CAR_Z + .2 && Math.abs(t.x - carLane) < .6) { t.away = t.lane === 0 ? -1.2 : 3.2; honk(); }
+    if (t.away !== undefined) t.x += (t.away - t.x) * Math.min(1, dt * 4);
+    if (!t.car && !t.done && t.z <= CAR_Z + .02 && Math.abs(t.x - carLane) < .5) {
+      t.done = true; riders.push(t.face); hop = 1;
+      tone(660); tone(880, .12);
+      if (riders.length === SEATS) { party = 4; cheer(); }
+    }
+  }
+  // a missed animal simply comes round again later
+  things = things.filter(t => !t.done && t.z > -.03);
+}
+
+function emoji(face, x, y, size) {
+  g.font = `${size}px sans-serif`; g.textAlign = "center"; g.textBaseline = "bottom";
+  g.fillStyle = "#000"; g.fillText(face, x, y);
+}
+function quad(colour, points) {
+  g.fillStyle = colour; g.beginPath();
+  points.forEach(([x,y], i) => i ? g.lineTo(x,y) : g.moveTo(x,y));
+  g.closePath(); g.fill();
+}
+function box(colour, x, y, w, h, r) {
+  g.fillStyle = colour; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
+}
+const edge = (side, z) => [W/2 + side * W * .48 * near(z), yAt(z)];
+
+function draw() {
+  g.fillStyle = "#aee2ff"; g.fillRect(0, 0, W, horizon + 40);
+  emoji("☀️", W * .16, horizon - 40, 52);
+  g.fillStyle = "#8fd16a"; g.fillRect(0, yAt(1), W, H - yAt(1));
+  g.fillStyle = "#7cc25a";
+  g.beginPath(); g.ellipse(W*.2, yAt(1), W*.4, 34, 0, Math.PI, 0); g.ellipse(W*.82, yAt(1), W*.45, 46, 0, Math.PI, 0); g.fill();
+  quad("#70757f", [edge(-1,1), edge(1,1), edge(1,-.04), edge(-1,-.04)]);
+  // moving lane dashes give the sense of driving
+  const offset = travelled % .1;
+  for (let z = 1 - offset; z > -.03; z -= .1) for (const side of [-.33, .33]) {
+    const [x1,y1] = edge(side, z), [x2,y2] = edge(side, z - .045), w1 = 5*near(z), w2 = 5*near(z - .045);
+    quad("#fff", [[x1-w1,y1],[x1+w1,y1],[x2+w2,y2],[x2-w2,y2]]);
+  }
+  const items = [...scenery.map(s => ({ z:s.z, face:s.face, x:W/2 + s.side*W*.68*near(s.z), size:120 })),
+                 ...things.map(t => ({ z:t.z, face:t.face, x:xAt(t.x ?? t.lane, t.z), size:t.car ? 135 : 140 }))]
+                .sort((a,b) => b.z - a.z);
+  for (const i of items) emoji(i.face, i.x, yAt(i.z), i.size * near(i.z));
+  drawCar(xAt(carLane, CAR_Z), yAt(CAR_Z) + 8 - Math.sin(hop * Math.PI) * 26);
+  drawSeats();
+  if (party > 0) drawParty();
+}
+
+// our car, seen from behind, with the latest riders peeking out
+function drawCar(x, y) {
+  const w = Math.min(W * .3, 130);
+  box("#333", x - w*.48, y - 16, w*.2, 24, 6); box("#333", x + w*.28, y - 16, w*.2, 24, 6);
+  box("#e8453c", x - w*.34, y - w*.86, w*.68, w*.44, 18);
+  box("#cfefff", x - w*.27, y - w*.8, w*.54, w*.3, 10);
+  riders.slice(-2).forEach((f, i) => emoji(f, x - w*.13 + i*w*.26, y - w*.49, w*.26));
+  box("#e8453c", x - w/2, y - w*.5, w, w*.46, 16);
+  box("#ffd93b", x - w*.42, y - w*.36, w*.14, w*.12, 6); box("#ffd93b", x + w*.28, y - w*.36, w*.14, w*.12, 6);
+  box("#fff", x - w*.14, y - w*.22, w*.28, w*.11, 4);
+}
+
+function drawSeats() {
+  const top = parseFloat(getComputedStyle(tiltButton).top) - 64;
+  for (let i = 0; i < SEATS; i++) {
+    const x = W/2 + (i - 2) * 56;
+    box("rgba(255,255,255,.85)", x - 25, top, 50, 50, 25);
+    if (riders[i]) emoji(riders[i], x, top + 44, 34);
+  }
+}
+
+function drawParty() {
+  g.fillStyle = "rgba(255,247,232,.92)"; g.fillRect(0, 0, W, H);
+  emoji("🧺", W/2, H*.5, 130);
+  riders.forEach((f, i) => emoji(f, W/2 + (i-2)*W*.18, H*.66 - Math.abs(Math.sin(party*5 + i))*40, W*.16));
+  for (let i = 0; i < 20; i++) emoji(i % 2 ? "⭐" : "🎈", (i*83) % W, (i*131 + (4-party)*140) % H, 30);
+}
+
+let last = null;
+function frame(now) {
+  const dt = last === null ? 0 : Math.min((now - last) / 1000, .1);
+  last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Tap left or right of the car to change one lane; tap the car to honk.
+canvas.addEventListener("pointerdown", ev => {
+  wake();
+  const away = ev.clientX - xAt(carLane, CAR_Z);
+  if (Math.abs(away) < W * .14) { hop = 1; honk(); }
+  else lane = Math.max(0, Math.min(2, lane + Math.sign(away)));
+});
+canvas.addEventListener("pointerup", wake);
+
+function onTilt(ev) {
+  if (ev.gamma === null) return;
+  if (level === null) level = ev.gamma;
+  const lean = ev.gamma - level;
+  // a clear lean picks a side lane; near level returns to the middle
+  if (lean < -12) lane = 0;
+  else if (lean > 12) lane = 2;
+  else if (Math.abs(lean) < 6) lane = 1;
+}
+tiltButton.addEventListener("click", async () => {
+  wake();
+  if (tiltButton.classList.toggle("on") === false) return removeEventListener("deviceorientation", onTilt);
+  if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
+    const answer = await DeviceOrientationEvent.requestPermission().catch(() => "denied");
+    if (answer !== "granted") return tiltButton.classList.remove("on");
+  }
+  level = null;
+  addEventListener("deviceorientation", onTilt);
+});
+</script>
+</body>
+</html>
