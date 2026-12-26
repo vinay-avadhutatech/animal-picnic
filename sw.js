@@ -1,6 +1,6 @@
 // Keeps a copy on the phone so the game opens without internet.
 // Change the version number whenever a file changes.
-const CACHE = "picnic-v2";
+const CACHE = "picnic-v3";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.png"];
 
 self.addEventListener("install", e => {

@@ -13,7 +13,7 @@
       -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overflow:hidden; touch-action:none; }
   body { position:fixed; inset:0; display:flex; flex-direction:column;
-         background:linear-gradient(#aee2ff 0 62%, #8fd16a 62%);
+         background:linear-gradient(#aee2ff 0 76%, #8fd16a 76%);
          padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom); }
   #stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
   #animal { width:100%; height:100%; max-width:520px; transition:transform .5s ease-in; }
@@ -36,9 +36,10 @@
   button { position:relative; flex:1; max-width:140px; aspect-ratio:1; border:0; background:none; touch-action:none; }
   button svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   button .cover { transition:transform .25s, opacity .25s; }
-  button.open .cover { transform:translateY(28%) scale(.7); opacity:.55; }
+  button.open .cover { transform:translateY(14%) scale(.85); }
+  button.sky { transform:translateY(-19vh); }
   button .item { opacity:0; transform:scale(.3); transition:transform .25s, opacity .25s; z-index:1; }
-  button.open .item { opacity:1; transform:translateY(-22%) scale(.85); }
+  button.open .item { opacity:1; transform:translateY(-52%) scale(.72); }
   .flying, .bit { position:fixed; pointer-events:none; z-index:5; }
   .flying { transition:transform .45s ease-in; }
   .bit { font-size:40px; transition:transform 1s ease-out, opacity 1s ease-in; }
@@ -70,7 +71,27 @@ const FOODS = {
   bone:   p("M30 70 L70 30","none","#d9b98a",24)+c(20,66,14,"#d9b98a")+c(34,80,14,"#d9b98a")+c(66,20,14,"#d9b98a")+c(80,34,14,"#d9b98a"),
   fish:   e(44,50,32,22,"#4aa8e0")+p("M70 50 L92 28 L92 72 Z","#4aa8e0")+c(28,44,5,INK)+p("M46 34 Q58 50 46 66","none","#2b7fb3",5),
   apple:  c(38,58,26,"#e8453c")+c(62,58,26,"#e8453c")+p("M50 36 Q48 22 58 14","none","#7a4a22",7)+e(70,22,14,8,"#3da63d",-25),
-  honey:  p("M24 36 H76 Q90 62 72 86 H28 Q10 62 24 36 Z","#c97b2d")+e(50,36,28,9,"#ffc531")+p("M36 36 v16 M62 36 v24","none","#ffc531",9)
+  honey:  p("M24 36 H76 Q90 62 72 86 H28 Q10 62 24 36 Z","#c97b2d")+e(50,36,28,9,"#ffc531")+p("M36 36 v16 M62 36 v24","none","#ffc531",9),
+  bamboo: p("M36 90 L48 12 M60 90 L70 24","none","#6fae3a",14)+p("M36 60 h13 M42 34 h13 M58 62 h13 M63 44 h13","none","#3f7d22",5)+e(76,18,16,6,"#4fb656",-30),
+  worm:   p("M14 66 q14 -34 28 -10 t28 -6 q8 -14 16 -8","none","#f07a8c",15)+c(85,40,4,INK),
+  fly:    e(34,36,20,13,"#cfeaff",30)+e(66,36,20,13,"#cfeaff",-30)+e(50,58,17,24,"#4a4a5a")+c(43,42,5,"#fff")+c(57,42,5,"#fff"),
+  grass:  p("M50 88 Q30 60 14 40 M50 88 Q44 50 36 18 M50 88 Q56 50 66 16 M50 88 Q70 60 86 38","none","#2f9e3a",9),
+  acorn:  e(50,62,24,28,"#c8853a")+p("M22 48 Q50 14 78 48 Z","#7a4a22")+p("M50 30 L56 14","none","#7a4a22",7)
+};
+
+// Each food is found where it grows or lives; a little of it peeks out as a clue.
+const HOMES = {
+  carrot: e(50,78,44,18,"#8a5a30")+p("M50 68 Q36 40 26 36 M50 68 V30 M50 68 Q64 40 76 38","none","#3da63d",8)+p("M40 68 h20 l-4 8 h-12 z","#ff8a1f"),
+  banana: p("M50 96 V40","none","#7a9a3a",11)+e(26,30,28,11,"#3f9e46",28)+e(74,30,28,11,"#3f9e46",-28)+e(50,20,11,22,"#4fb656")+p("M54 42 q4 20 22 18 q-10 -4 -12 -20 z","#ffd93b"),
+  apple:  p("M50 96 V58","none","#8a5a30",14)+c(50,40,32,"#3f9e46")+c(26,52,20,"#3f9e46")+c(74,52,20,"#3f9e46")+c(36,38,7,"#e8453c")+c(66,50,7,"#e8453c")+c(56,24,7,"#e8453c"),
+  honey:  p("M10 14 Q50 4 90 14","none","#8a5a30",9)+p("M50 14 V24","none","#8a5a30",5)+e(50,32,20,11,"#e8a632")+e(50,48,30,12,"#f2b941")+e(50,65,28,12,"#e8a632")+e(50,81,18,10,"#f2b941")+c(50,64,9,"#6b4218")+p("M68 76 v12","none","#ffc531",8),
+  bone:   p("M8 88 Q50 30 92 88 Z","#9a6a3c")+p("M52 62 L68 44","none","#f3dfbb",10)+c(65,40,7,"#f3dfbb")+c(73,48,7,"#f3dfbb")+c(30,76,4,"#7a4f28")+c(62,80,5,"#7a4f28"),
+  fish:   e(50,72,48,24,"#3f9fe0")+e(50,72,34,15,"#5ab4ee")+p("M46 72 L32 56 L32 76 Z","#ff9f43")+p("M14 72 q8 -7 16 0 M62 80 q8 -7 16 0 M58 64 q7 -6 14 0","none","#fff",3),
+  bamboo: p("M22 96 V14 M50 96 V6 M78 96 V20","none","#6fae3a",11)+p("M16 66 h12 M16 38 h12 M44 56 h12 M44 28 h12 M72 72 h12 M72 46 h12","none","#3f7d22",4)+e(34,20,14,5,"#4fb656",30)+e(66,14,14,5,"#4fb656",-30),
+  worm:   p("M14 86 q4 -46 38 -44 q36 2 36 44 z","#9aa0a8","#6f757d",4)+p("M78 82 q10 -10 14 0 t8 -2","none","#f07a8c",8),
+  fly:    c(32,56,22,"#fff")+c(54,44,27,"#fff")+c(74,60,19,"#fff")+e(52,66,40,16,"#fff")+c(84,28,6,"#4a4a5a")+e(79,22,7,4,"#cfeaff",30),
+  grass:  p("M10 92 L16 40 L26 80 L34 26 L44 78 L52 34 L62 80 L70 24 L78 80 L86 44 L92 92 Z","#4cb04a","#2f8a35",3),
+  acorn:  e(30,78,22,11,"#d9822b",-20)+e(70,78,22,11,"#c4562a",20)+e(50,66,22,11,"#e8a632",10)+e(46,84,26,11,"#b96a24")+e(62,58,9,11,"#c8853a")+p("M52 54 Q62 42 72 54 Z","#7a4a22")
 };
 
 const ANIMALS = [
@@ -101,16 +122,36 @@ const ANIMALS = [
   { name:"bear", food:"honey",
     draw: () => c(76,84,38,"#a9713f")+c(224,84,38,"#a9713f")+c(76,84,18,"#e8c093")+c(224,84,18,"#e8c093")
       +c(150,168,108,"#a9713f")+eyes(142)+e(150,206,56,46,"#e8c093")+e(150,184,18,12,INK)+mouth(212),
-    sound: () => tone(180,90,.5,0,"sawtooth") }
+    sound: () => tone(180,90,.5,0,"sawtooth") },
+  { name:"panda", food:"bamboo",
+    draw: () => c(74,82,38,INK)+c(226,82,38,INK)+c(150,168,108,"#fff")+e(112,148,32,40,INK,35)+e(188,148,32,40,INK,-35)
+      +c(118,142,18,"#fff")+c(182,142,18,"#fff")+eyes(142)+e(150,190,18,12,INK)+mouth(214),
+    sound: () => [0,.22].forEach(t => tone(350,520,.16,t,"triangle")) },
+  { name:"hen", food:"worm",
+    draw: () => c(122,62,24,"#e8453c")+c(152,48,28,"#e8453c")+c(182,62,24,"#e8453c")+c(150,170,100,"#fff3d6")
+      +eyes(138)+p("M120 170 L180 170 L150 200 Z","#ff9f1c","#ff9f1c",8)+e(150,262,13,22,"#e8453c")+mouth(218),
+    sound: () => [0,.14,.28].forEach((t,i) => tone(700,i===2?1100:600,.1,t,"square")) },
+  { name:"frog", food:"fly",
+    draw: () => e(150,185,122,92,"#5cc04f")+c(108,108,36,"#5cc04f")+c(192,108,36,"#5cc04f")+c(118,108,20,"#fff")+c(182,108,20,"#fff")
+      +eyes(108)+c(136,162,4,INK)+c(164,162,4,INK)+e(150,216,80,44,"#b8e89a")+mouth(204),
+    sound: () => [0,.22].forEach(t => tone(160,420,.12,t,"square")) },
+  { name:"cow", food:"grass",
+    draw: () => p("M92 80 Q66 62 72 30 M208 80 Q234 62 228 30","none","#e8c98a",18)+e(50,128,42,22,"#4a3a34",20)+e(250,128,42,22,"#4a3a34",-20)
+      +e(150,165,92,108,"#fff")+e(196,112,34,42,"#4a3a34",30)+c(182,135,17,"#fff")+eyes(135)+e(150,222,80,52,"#ffb3c0")+c(122,204,8,"#b0506e")+c(178,204,8,"#b0506e")+mouth(226),
+    sound: () => tone(220,130,.8,0,"sawtooth") },
+  { name:"penguin", food:"fish",
+    draw: () => c(150,168,108,"#2f3b52")+e(116,158,48,56,"#fff")+e(184,158,48,56,"#fff")+e(150,205,72,58,"#fff")
+      +eyes(144)+p("M126 172 L174 172 L150 196 Z","#ff9f1c","#ff9f1c",8)+mouth(218),
+    sound: () => [0,.2,.4].forEach(t => tone(600,350,.14,t,"sawtooth")) },
+  { name:"squirrel", food:"acorn",
+    draw: () => e(254,190,40,90,"#a95a28",18)+p("M78 120 L76 36 L128 90 Z M222 120 L224 36 L172 90 Z","#c9732f","#c9732f",12)
+      +c(150,172,96,"#c9732f")+e(150,206,62,46,"#fbe6c4")+eyes(146)+e(150,184,12,9,INK)+mouth(206),
+    sound: () => [0,.08,.16,.24].forEach(t => tone(1200,1600,.05,t,"triangle")) }
 ];
 
-const COVERS = [
-  c(30,66,24,"#3f9e46")+c(70,66,24,"#3f9e46")+c(50,48,28,"#4fb656")+e(50,80,42,16,"#3f9e46")+c(36,52,5,"#ff5d73")+c(66,60,5,"#ff5d73"),
-  p("M14 42 H86 V90 H14 Z","#d59a55","#a8702f",4)+p("M10 30 H90 V46 H10 Z","#e8b271","#a8702f",4)+p("M50 32 V88","none","#a8702f",6),
-  p("M22 46 Q50 4 78 46","none","#9a6428",8)+p("M12 46 H88 L76 90 H24 Z","#c98d45","#9a6428",4)+p("M18 62 H82 M22 76 H78","none","#9a6428",4)
-];
+const BUSH = c(30,66,24,"#3f9e46")+c(70,66,24,"#3f9e46")+c(50,48,28,"#4fb656")+e(50,80,42,16,"#3f9e46")+c(36,52,5,"#ff5d73")+c(66,60,5,"#ff5d73");
 const CRITTERS = {
-  frog: e(50,66,34,26,"#5cc04f")+c(34,40,13,"#5cc04f")+c(66,40,13,"#5cc04f")+c(34,38,6,INK)+c(66,38,6,INK)+p("M34 66 Q50 80 66 66","none",INK,5),
+  ladybug: c(50,58,32,"#e8453c")+c(50,28,16,INK)+p("M50 30 V90","none",INK,4)+c(34,52,6,INK)+c(66,52,6,INK)+c(38,72,6,INK)+c(62,72,6,INK),
   butterfly: e(30,38,20,24,"#c06bf0")+e(70,38,20,24,"#c06bf0")+e(32,68,16,16,"#ff9ad1")+e(68,68,16,16,"#ff9ad1")+e(50,52,6,32,INK)
 };
 
@@ -152,7 +193,11 @@ const nav = document.getElementById("spots");
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const shuffle = list => list.map(v => [Math.random(), v]).sort((a,b) => a[0]-b[0]).map(x => x[1]);
 const icon = (art, cls) => `<svg class="${cls}" viewBox="0 0 100 100">${art}</svg>`;
-let index = 0, busy = false, spots = [];
+let index = 0, busy = false, spots = [], queue = [];
+function nextAnimal() {
+  if (!queue.length) queue = shuffle([...ANIMALS.keys()].filter(i => i !== index));
+  return queue.pop();
+}
 
 function show(expression="smile") {
   const a = ANIMALS[index];
@@ -208,18 +253,17 @@ async function react(list) {
   show();
 }
 
-// Hide the wanted food, one other food and one surprise, in random order.
+// Hide the wanted food and one other food where each belongs, plus a bush with a visitor.
 function hide() {
   const want = ANIMALS[index].food;
   const other = shuffle(Object.keys(FOODS).filter(k => k !== want))[0];
   const critter = shuffle(Object.keys(CRITTERS))[0];
   const contents = shuffle([want, other, critter]);
-  const covers = shuffle([...COVERS]);
-  spots.forEach((s, i) => {
-    s.content = contents[i];
-    s.button.className = "";
-    s.button.setAttribute("aria-label", "hiding place");
-    s.button.innerHTML = icon(covers[i], "cover") + icon(FOODS[s.content] || CRITTERS[s.content], "item");
+  spots.forEach((spot, i) => {
+    const content = spot.content = contents[i];
+    spot.button.className = content === "fly" ? "sky" : "";
+    spot.button.setAttribute("aria-label", "hiding place");
+    spot.button.innerHTML = icon(HOMES[content] || BUSH, "cover") + icon(FOODS[content] || CRITTERS[content], "item");
   });
 }
 
@@ -234,11 +278,10 @@ async function tapSpot(spot) {
     if (!CRITTERS[content]) return;
     busy = true;
     await wait(300);
-    if (content === "frog") [0,.22].forEach(t => tone(160,420,.12,t,"square"));
-    else [900,1100,1300,1500].forEach((f,i) => tone(f,f,.08,i*.1));
+    [900,1100,1300,1500].forEach((f,i) => tone(f,f,.08,i*.1));
     const item = button.querySelector(".item");
     await item.animate([
-      { transform:"translateY(-22%) scale(.85)" },
+      { transform:"translateY(-52%) scale(.72)" },
       { transform:"translate(30%,-160%) scale(1.1)" },
       { transform:"translate(-60%,-600%) scale(.8)", opacity:0 }
     ], { duration:900, easing:"ease-in" }).finished;
@@ -277,7 +320,7 @@ async function tapSpot(spot) {
     await react(HAPPY);
     stage.classList.add("gone");
     await wait(550);
-    index = (index + 1) % ANIMALS.length;
+    index = nextAnimal();
     show(); hide();
     stage.classList.replace("gone", "arriving");
     stage.getBoundingClientRect();
