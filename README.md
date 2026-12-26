@@ -14,3 +14,7 @@ A tap-only game for a 3 year old: find the hidden food and feed the animals. No 
 ## Changing it
 
 Everything is in `index.html`. After changing any file, raise the version number in `sw.js`, or phones keep the old copy.
+
+## Sounds
+
+Some animal voices are openly licensed recordings. See [sounds/CREDITS.md](sounds/CREDITS.md).

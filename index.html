@@ -155,7 +155,23 @@ const CRITTERS = {
   butterfly: e(30,38,20,24,"#c06bf0")+e(70,38,20,24,"#c06bf0")+e(32,68,16,16,"#ff9ad1")+e(68,68,16,16,"#ff9ad1")+e(50,52,6,32,INK)
 };
 
-// Sound is generated on the device; there are no audio files.
+// Animals with a recording use it (see sounds/CREDITS.md); the rest use generated sounds.
+const RECORDED = ["cow", "frog", "hen", "kitten", "monkey", "penguin", "piglet", "puppy"];
+const clips = {};
+for (const name of RECORDED) fetch(`sounds/${name}.mp3`)
+  .then(r => r.arrayBuffer())
+  .then(data => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
+  .then(buffer => clips[name] = buffer)
+  .catch(() => {}); // the generated sound still plays
+function play(rate = 1) {
+  const animal = ANIMALS[index];
+  if (!clips[animal.name]) return animal.sound();
+  const source = audio.createBufferSource();
+  source.buffer = clips[animal.name];
+  source.playbackRate.value = rate;
+  source.connect(audio.destination);
+  source.start();
+}
 let audio;
 function wake() {
   if (!audio) {
@@ -326,7 +342,7 @@ async function tapSpot(spot) {
     stage.getBoundingClientRect();
     stage.classList.remove("arriving");
     await wait(500);
-    ANIMALS[index].sound();
+    play();
   }
   busy = false;
 }
@@ -334,7 +350,7 @@ async function tapSpot(spot) {
 async function tickle() {
   if (busy) return;
   busy = true;
-  ANIMALS[index].sound();
+  play(pick([0.7, 1, 1.45, 1.8]));
   stage.classList.add("dance");
   await wait(1200);
   stage.classList.remove("dance");
