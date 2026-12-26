@@ -8,36 +8,36 @@
   * { margin:0; padding:0; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   html, body { height:100%; overflow:hidden; touch-action:none; background:#aee2ff; }
   canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
-  #tilt { position:fixed; right:10px; top:calc(env(safe-area-inset-top) + 74px); width:48px; height:48px; border:0;
-          border-radius:50%; background:#fff; font-size:24px; opacity:.85; }
-  #tilt.on { background:#ffe27a; }
 </style>
 </head>
 <body>
 <canvas id="road"></canvas>
-<button id="tilt" aria-label="tilt steering, for a grown-up">📱</button>
 <script>
 "use strict";
 const canvas = document.getElementById("road"), g = canvas.getContext("2d");
-const tiltButton = document.getElementById("tilt");
 const FRIENDS = ["🐰","🐸","🐻","🐶","🐱","🐷","🐼","🐵","🐮","🐧"];
 const SEATS = 5, CAR_Z = .05, SPEED = .2;
-let W, H, horizon;
-let lane = 1, carLane = 1, hop = 0, travelled = 0, spawnIn = .5, spawned = 0, party = 0;
-let things = [], riders = [], scenery = [], audio, level = null;
+let W, H, horizon, turned = false;
+let lane = 1, carLane = 1, hop = 0, travelled = 0, spawnIn = .5, spawned = 0, party = 0, wheelTurn = 0;
+let things = [], riders = [], scenery = [], audio, level = null, tilting = false;
 
+// The game is always landscape. If the phone reports portrait (rotation lock), draw it sideways.
 function resize() {
   const ratio = window.devicePixelRatio || 1;
-  W = innerWidth; H = innerHeight; horizon = H * .3;
-  canvas.width = W * ratio; canvas.height = H * ratio;
-  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  canvas.width = innerWidth * ratio; canvas.height = innerHeight * ratio;
+  turned = innerHeight > innerWidth;
+  W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
+  horizon = H * .24;
+  if (turned) g.setTransform(0, ratio, -ratio, 0, innerWidth * ratio, 0);
+  else g.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 addEventListener("resize", resize); resize();
+const toGame = ev => turned ? [ev.clientY, innerWidth - ev.clientX] : [ev.clientX, ev.clientY];
 
 // z runs from 1 (far away) to 0 (right in front)
 const near = z => 1 / (1 + z * 6);
-const yAt = z => horizon + (H * .93 - horizon) * near(z);
-const xAt = (l, z) => W / 2 + (l - 1) * W * .31 * near(z);
+const yAt = z => horizon + H * .58 * near(z);
+const xAt = (l, z) => W / 2 + (l - carLane) * W * .46 * near(z);
 
 function wake() {
   if (!audio) {
@@ -65,7 +65,8 @@ function spawn() {
 }
 
 function update(dt) {
-  carLane += (lane - carLane) * Math.min(1, dt * 7);
+  carLane += (lane - carLane) * Math.min(1, dt * 4);
+  wheelTurn += (Math.max(-1, Math.min(1, lane - carLane)) * 1.2 - wheelTurn) * Math.min(1, dt * 8);
   hop = Math.max(0, hop - dt * 2);
   travelled += dt * SPEED;
   if (party > 0) {
@@ -105,56 +106,77 @@ function quad(colour, points) {
 function box(colour, x, y, w, h, r) {
   g.fillStyle = colour; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill();
 }
-const edge = (side, z) => [W/2 + side * W * .48 * near(z), yAt(z)];
+function disc(colour, x, y, r) {
+  g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+// a point on the road: l is a lane number, the edges are -0.5 and 2.5
+const spot = (l, z) => [xAt(l, z), yAt(z)];
+const tiltSpot = () => [W - 80, H * .13];
 
 function draw() {
-  g.fillStyle = "#aee2ff"; g.fillRect(0, 0, W, horizon + 40);
-  emoji("☀️", W * .16, horizon - 40, 52);
+  g.fillStyle = "#aee2ff"; g.fillRect(0, 0, W, H);
+  emoji("☀️", W * .16, horizon, H * .13);
   g.fillStyle = "#8fd16a"; g.fillRect(0, yAt(1), W, H - yAt(1));
   g.fillStyle = "#7cc25a";
-  g.beginPath(); g.ellipse(W*.2, yAt(1), W*.4, 34, 0, Math.PI, 0); g.ellipse(W*.82, yAt(1), W*.45, 46, 0, Math.PI, 0); g.fill();
-  quad("#70757f", [edge(-1,1), edge(1,1), edge(1,-.04), edge(-1,-.04)]);
-  // moving lane dashes give the sense of driving
+  const drift = (1 - carLane) * 14;
+  g.beginPath(); g.ellipse(W*.2 + drift, yAt(1), W*.3, H*.07, 0, Math.PI, 0); g.ellipse(W*.8 + drift, yAt(1), W*.34, H*.1, 0, Math.PI, 0); g.fill();
+  quad("#70757f", [spot(-.55,1), spot(2.55,1), spot(2.55,-.04), spot(-.55,-.04)]);
   const offset = travelled % .1;
-  for (let z = 1 - offset; z > -.03; z -= .1) for (const side of [-.33, .33]) {
-    const [x1,y1] = edge(side, z), [x2,y2] = edge(side, z - .045), w1 = 5*near(z), w2 = 5*near(z - .045);
+  for (let z = 1 - offset; z > -.03; z -= .1) for (const l of [.5, 1.5]) {
+    const [x1,y1] = spot(l, z), [x2,y2] = spot(l, z - .045), w1 = 9*near(z), w2 = 9*near(z - .045);
     quad("#fff", [[x1-w1,y1],[x1+w1,y1],[x2+w2,y2],[x2-w2,y2]]);
   }
-  const items = [...scenery.map(s => ({ z:s.z, face:s.face, x:W/2 + s.side*W*.68*near(s.z), size:120 })),
-                 ...things.map(t => ({ z:t.z, face:t.face, x:xAt(t.x ?? t.lane, t.z), size:t.car ? 135 : 140 }))]
+  const items = [...scenery.map(s => ({ z:s.z, face:s.face, x:xAt(s.side < 0 ? -1 : 3, s.z), size:H*.55 })),
+                 ...things.map(t => ({ z:t.z, face:t.face, x:xAt(t.x ?? t.lane, t.z), size:H*(t.car ? .48 : .42) }))]
                 .sort((a,b) => b.z - a.z);
   for (const i of items) emoji(i.face, i.x, yAt(i.z), i.size * near(i.z));
-  drawCar(xAt(carLane, CAR_Z), yAt(CAR_Z) + 8 - Math.sin(hop * Math.PI) * 26);
-  drawSeats();
+  drawDashboard();
   if (party > 0) drawParty();
 }
 
-// our car, seen from behind, with the latest riders peeking out
-function drawCar(x, y) {
-  const w = Math.min(W * .3, 130);
-  box("#333", x - w*.48, y - 16, w*.2, 24, 6); box("#333", x + w*.28, y - 16, w*.2, 24, 6);
-  box("#e8453c", x - w*.34, y - w*.86, w*.68, w*.44, 18);
-  box("#cfefff", x - w*.27, y - w*.8, w*.54, w*.3, 10);
-  riders.slice(-2).forEach((f, i) => emoji(f, x - w*.13 + i*w*.26, y - w*.49, w*.26));
-  box("#e8453c", x - w/2, y - w*.5, w, w*.46, 16);
-  box("#ffd93b", x - w*.42, y - w*.36, w*.14, w*.12, 6); box("#ffd93b", x + w*.28, y - w*.36, w*.14, w*.12, 6);
-  box("#fff", x - w*.14, y - w*.22, w*.28, w*.11, 4);
-}
+function drawDashboard() {
+  const top = H * .7 - Math.sin(hop * Math.PI) * 6;
+  // bonnet, then the dashboard
+  g.fillStyle = "#e8453c"; g.beginPath(); g.ellipse(W/2, top + H*.02, W*.3, H*.075, 0, Math.PI, 0); g.fill();
+  g.fillStyle = "#3b3f4a"; g.beginPath(); g.moveTo(0, H); g.lineTo(0, top + H*.07);
+  g.quadraticCurveTo(W/2, top - H*.05, W, top + H*.07); g.lineTo(W, H); g.fill();
 
-function drawSeats() {
-  const top = parseFloat(getComputedStyle(tiltButton).top) - 64;
+  // speedometer
+  const sx = W * .17, sy = H * .85, r = H * .11;
+  disc("#fff", sx, sy, r); disc("#2b2e36", sx, sy, r * .1);
+  for (let i = 0; i <= 6; i++) { const a = Math.PI * (1 + i/6); disc("#2b2e36", sx + Math.cos(a)*r*.8, sy + Math.sin(a)*r*.8, r*.04); }
+  const needle = Math.PI * (party > 0 ? 1.05 : 1.45 + Math.sin(travelled * 25) * .03);
+  g.strokeStyle = "#e8453c"; g.lineWidth = 5; g.lineCap = "round";
+  g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(needle)*r*.72, sy + Math.sin(needle)*r*.72); g.stroke();
+
+  // a seat for each passenger
+  const seat = Math.min(H * .11, W * .056);
   for (let i = 0; i < SEATS; i++) {
-    const x = W/2 + (i - 2) * 56;
-    box("rgba(255,255,255,.85)", x - 25, top, 50, 50, 25);
-    if (riders[i]) emoji(riders[i], x, top + 44, 34);
+    const x = W * .67 + i * seat * 1.08;
+    box("#fff", x, H * .83, seat, seat, seat / 2);
+    if (riders[i]) emoji(riders[i], x + seat/2, H * .83 + seat * .9, seat * .7);
   }
+
+  // steering wheel, turning as we change lane
+  const R = H * .27;
+  g.save(); g.translate(W/2, H * .95); g.rotate(wheelTurn);
+  g.strokeStyle = "#15171c"; g.lineWidth = H * .055; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = H * .045; g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, 0); g.lineTo(0, R); g.stroke();
+  disc("#ffd93b", 0, -R, H * .022);
+  disc("#e8453c", 0, 0, R * .32); emoji("📣", 0, R * .14, R * .3);
+  g.restore();
+
+  // tilt steering switch, for a grown-up
+  const [tx, ty] = tiltSpot();
+  disc(tilting ? "#ffe27a" : "rgba(255,255,255,.85)", tx, ty, 24);
+  emoji("📱", tx, ty + 14, 24);
 }
 
 function drawParty() {
-  g.fillStyle = "rgba(255,247,232,.92)"; g.fillRect(0, 0, W, H);
-  emoji("🧺", W/2, H*.5, 130);
-  riders.forEach((f, i) => emoji(f, W/2 + (i-2)*W*.18, H*.66 - Math.abs(Math.sin(party*5 + i))*40, W*.16));
-  for (let i = 0; i < 20; i++) emoji(i % 2 ? "⭐" : "🎈", (i*83) % W, (i*131 + (4-party)*140) % H, 30);
+  g.fillStyle = "rgba(255,247,232,.93)"; g.fillRect(0, 0, W, H);
+  emoji("🧺", W/2, H*.45, H*.3);
+  riders.forEach((f, i) => emoji(f, W/2 + (i-2)*W*.14, H*.8 - Math.abs(Math.sin(party*5 + i))*H*.1, H*.2));
+  for (let i = 0; i < 24; i++) emoji(i % 2 ? "⭐" : "🎈", (i*137) % W, (i*71 + (4-party)*110) % H, 26);
 }
 
 let last = null;
@@ -166,32 +188,37 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Tap left or right of the car to change one lane; tap the car to honk.
+// Tap the left or right side to steer; tap the wheel to honk.
 canvas.addEventListener("pointerdown", ev => {
   wake();
-  const away = ev.clientX - xAt(carLane, CAR_Z);
-  if (Math.abs(away) < W * .14) { hop = 1; honk(); }
-  else lane = Math.max(0, Math.min(2, lane + Math.sign(away)));
+  const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
+  if (Math.hypot(x - tx, y - ty) < 34) return; // handled by the click below
+  if (Math.hypot(x - W/2, y - H * .95) < H * .2) { hop = 1; honk(); }
+  else lane = Math.max(0, Math.min(2, lane + (x < W/2 ? -1 : 1)));
 });
 canvas.addEventListener("pointerup", wake);
 
+// Held sideways, turning the phone like a wheel changes "beta".
 function onTilt(ev) {
-  if (ev.gamma === null) return;
-  if (level === null) level = ev.gamma;
-  const lean = ev.gamma - level;
-  // a clear lean picks a side lane; near level returns to the middle
+  if (ev.beta === null) return;
+  const angle = screen.orientation?.angle ?? window.orientation ?? 0;
+  const turnedValue = !turned && (angle === 270 || angle === -90) ? -ev.beta : ev.beta;
+  if (level === null) level = turnedValue;
+  const lean = turnedValue - level;
   if (lean < -12) lane = 0;
   else if (lean > 12) lane = 2;
   else if (Math.abs(lean) < 6) lane = 1;
 }
-tiltButton.addEventListener("click", async () => {
-  wake();
-  if (tiltButton.classList.toggle("on") === false) return removeEventListener("deviceorientation", onTilt);
+// iPhone only grants motion access from a click.
+canvas.addEventListener("click", async ev => {
+  const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
+  if (Math.hypot(x - tx, y - ty) >= 34) return;
+  if (tilting) { tilting = false; return removeEventListener("deviceorientation", onTilt); }
   if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
     const answer = await DeviceOrientationEvent.requestPermission().catch(() => "denied");
-    if (answer !== "granted") return tiltButton.classList.remove("on");
+    if (answer !== "granted") return;
   }
-  level = null;
+  tilting = true; level = null;
   addEventListener("deviceorientation", onTilt);
 });
 </script>
