@@ -1,0 +1,16 @@
+# Animal Picnic
+
+A tap-only game for a 3 year old: feed the animals. No ads, purchases, tracking or links.
+
+**Play:** https://vinay-avadhutatech.github.io/animal-picnic/
+
+## Put it on an iPhone
+
+1. Open the link in Safari.
+2. Tap **Share**, then **Add to Home Screen**.
+3. Open it once from the new icon while online. After that it works offline.
+4. Optional: turn on **Guided Access** (Settings → Accessibility) to keep a child inside the game.
+
+## Changing it
+
+Everything is in `index.html`. After changing any file, raise the version number in `sw.js`, or phones keep the old copy.

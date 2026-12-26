@@ -1,0 +1,10 @@
+{
+  "name": "Animal Picnic",
+  "short_name": "Picnic",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#aee2ff",
+  "theme_color": "#aee2ff",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

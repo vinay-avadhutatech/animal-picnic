@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Picnic">
+<title>Animal Picnic</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-user-select:none; user-select:none;
+      -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; touch-action:none; }
+  body { position:fixed; inset:0; display:flex; flex-direction:column;
+         background:linear-gradient(#aee2ff 0 62%, #8fd16a 62%);
+         padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom); }
+  #stage { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  #animal { width:100%; height:100%; max-width:520px; transition:transform .5s ease-in; }
+  #animal.gone { transform:translateX(120vw); }
+  #animal.arriving { transition:none; transform:translateX(-120vw); }
+  #animal.chew { animation:chew .3s 3; }
+  #animal.hop { animation:hop .5s 2; }
+  @keyframes chew { 50% { transform:scale(1.04,.94); } }
+  @keyframes hop { 50% { transform:translateY(-30px); } }
+  #foods { display:flex; justify-content:space-around; gap:8px; padding-bottom:16px; }
+  button { flex:1; max-width:130px; aspect-ratio:1; border:0; border-radius:28px; background:#fff;
+           box-shadow:0 6px 0 rgba(0,0,0,.18); touch-action:none; }
+  button:active { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.18); }
+  button svg { width:86%; height:86%; pointer-events:none; }
+  .flying { position:fixed; pointer-events:none; transition:transform .55s ease-in; z-index:5; }
+  .heart { position:fixed; pointer-events:none; font-size:44px; color:#ff4f7b; animation:rise 1.2s forwards; }
+  @keyframes rise { to { transform:translateY(-160px); opacity:0; } }
+</style>
+</head>
+<body>
+<main id="stage"><svg id="animal" viewBox="0 0 300 300" role="img"></svg></main>
+<nav id="foods"></nav>
+
+<script>
+"use strict";
+const INK = "#3a2a22";
+const c = (x,y,r,f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const e = (x,y,rx,ry,f,a=0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${a} ${x} ${y})"/>`;
+const p = (d,f,s="none",w=0) => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const eyes = y => c(118,y,11,INK)+c(182,y,11,INK)+c(122,y-4,4,"#fff")+c(186,y-4,4,"#fff");
+const mouth = (y,open) => open ? e(150,y+8,26,22,"#7a2233")+e(150,y+20,15,8,"#ff7b8e")
+                               : p(`M126 ${y} Q150 ${y+24} 174 ${y}`,"none",INK,7);
+
+const FOODS = {
+  carrot: p("M38 36 L64 62 L20 82 Z","#ff8a1f","#ff8a1f",10)+p("M52 46 L68 14 M52 46 L86 32 M52 46 L46 14","none","#3da63d",9),
+  banana: p("M16 36 Q30 86 84 66 Q88 58 80 56 Q44 66 30 26 Z","#ffd93b","#c9a013",4)+p("M22 30 L18 18","none","#7a5a12",8),
+  bone:   p("M30 70 L70 30","none","#d9b98a",24)+c(20,66,14,"#d9b98a")+c(34,80,14,"#d9b98a")+c(66,20,14,"#d9b98a")+c(80,34,14,"#d9b98a"),
+  fish:   e(44,50,32,22,"#4aa8e0")+p("M70 50 L92 28 L92 72 Z","#4aa8e0")+c(28,44,5,INK)+p("M46 34 Q58 50 46 66","none","#2b7fb3",5)
+};
+
+const ANIMALS = [
+  { name:"bunny", food:"carrot",
+    draw: open => e(112,62,24,60,"#e9e2ee",-8)+e(188,62,24,60,"#e9e2ee",8)+e(112,66,11,42,"#ffb3c6",-8)+e(188,66,11,42,"#ffb3c6",8)
+      +c(150,175,100,"#e9e2ee")+eyes(152)+e(150,184,13,9,"#ff7b9c")+mouth(204,open)
+      +(open?"":p("M140 214 h9 v14 h-9 z M151 214 h9 v14 h-9 z","#fff",INK,2)),
+    sound: () => { tone(900,1300,.09); tone(1000,1500,.09,.13); } },
+  { name:"monkey", food:"banana",
+    draw: open => c(52,160,42,"#8a5a3b")+c(248,160,42,"#8a5a3b")+c(52,160,22,"#f2c9a0")+c(248,160,22,"#f2c9a0")
+      +c(150,160,105,"#8a5a3b")+c(118,145,42,"#f2c9a0")+c(182,145,42,"#f2c9a0")+e(150,205,74,55,"#f2c9a0")
+      +eyes(148)+c(140,184,5,INK)+c(160,184,5,INK)+mouth(208,open),
+    sound: () => [0,.16,.32].forEach(t => tone(420,780,.12,t,"triangle")) },
+  { name:"puppy", food:"bone",
+    draw: open => c(150,162,100,"#e3a857")+e(62,150,34,78,"#8c5a2b",18)+e(238,150,34,78,"#8c5a2b",-18)
+      +e(150,205,62,48,"#fbe6c4")+eyes(140)+e(150,182,20,14,INK)+mouth(208,open),
+    sound: () => [0,.25].forEach(t => tone(520,180,.17,t,"sawtooth")) },
+  { name:"kitten", food:"fish",
+    draw: open => p("M62 130 L68 34 L140 84 Z M238 130 L232 34 L160 84 Z","#f79a3c","#f79a3c",14)
+      +p("M80 100 L82 62 L112 84 Z M220 100 L218 62 L188 84 Z","#ffc2cf")+c(150,170,102,"#f79a3c")
+      +eyes(150)+p("M138 180 L162 180 L150 194 Z","#ff6f91")+mouth(204,open)
+      +p("M96 190 L34 180 M96 206 L38 216 M204 190 L266 180 M204 206 L262 216","none",INK,5),
+    sound: () => { tone(500,900,.25,0,"triangle"); tone(900,450,.45,.25,"triangle"); } }
+];
+
+// Sound is generated on the device; there are no audio files.
+let audio;
+function wake() {
+  if (!audio) {
+    // Lets sound play on iPhone even with the silent switch on (iOS 16.4+).
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audio.state !== "running") audio.resume();
+}
+function tone(from, to, length, delay=0, type="sine") {
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(to, t + length);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + length + 0.05);
+}
+const munch = () => [0,.3,.6].forEach(t => tone(240,90,.12,t,"square"));
+const yay = () => [523,659,784,1047].forEach((f,i) => tone(f,f,.18,i*.11,"triangle"));
+
+const stage = document.getElementById("animal");
+const tray = document.getElementById("foods");
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let index = 0, bites = 0, busy = false;
+
+function show(open=false) {
+  const a = ANIMALS[index];
+  const bubble = c(254,48,44,"#fff")+c(222,92,10,"#fff")+`<g transform="translate(222 16) scale(.64)">${FOODS[a.food]}</g>`;
+  stage.innerHTML = a.draw(open) + bubble;
+  stage.setAttribute("aria-label", a.name);
+}
+
+function hearts() {
+  for (let i = 0; i < 6; i++) {
+    const h = document.createElement("div");
+    h.className = "heart"; h.textContent = "♥";
+    h.style.left = 10 + i*14 + "vw"; h.style.top = 35 + (i%2)*12 + "vh";
+    document.body.append(h);
+    setTimeout(() => h.remove(), 1300);
+  }
+}
+
+async function feed(key, button) {
+  if (busy) return;
+  busy = true;
+  show(true);
+  const from = button.getBoundingClientRect(), to = stage.getBoundingClientRect();
+  const fly = document.createElement("div");
+  fly.className = "flying";
+  Object.assign(fly.style, { left:from.left+"px", top:from.top+"px", width:from.width+"px", height:from.height+"px" });
+  fly.innerHTML = button.innerHTML;
+  document.body.append(fly);
+  fly.getBoundingClientRect(); // apply the start position before moving
+  const dx = to.left + to.width/2 - (from.left + from.width/2);
+  const dy = to.top + to.height*0.72 - (from.top + from.height/2);
+  fly.style.transform = `translate(${dx}px,${dy}px) scale(.4)`;
+  await wait(580);
+  fly.remove();
+
+  show(false);
+  stage.classList.add("chew"); munch();
+  await wait(950);
+  stage.classList.remove("chew");
+
+  // Every food is fine; the favourite just gets a bigger cheer.
+  if (key === ANIMALS[index].food) { hearts(); yay(); stage.classList.add("hop"); }
+  else ANIMALS[index].sound();
+  await wait(1100);
+  stage.classList.remove("hop");
+
+  if (++bites === 3) {
+    bites = 0;
+    stage.classList.add("gone");
+    await wait(550);
+    index = (index + 1) % ANIMALS.length;
+    show();
+    stage.classList.replace("gone", "arriving");
+    stage.getBoundingClientRect();
+    stage.classList.remove("arriving");
+    await wait(500);
+    ANIMALS[index].sound();
+  }
+  busy = false;
+}
+
+// pointerdown, not click: a finger that slides while tapping still counts.
+for (const key of Object.keys(FOODS)) {
+  const b = document.createElement("button");
+  b.setAttribute("aria-label", key);
+  b.innerHTML = `<svg viewBox="0 0 100 100">${FOODS[key]}</svg>`;
+  b.addEventListener("pointerdown", () => { wake(); feed(key, b); });
+  b.addEventListener("pointerup", wake);
+  tray.append(b);
+}
+stage.addEventListener("pointerdown", () => { wake(); if (!busy) ANIMALS[index].sound(); });
+stage.addEventListener("pointerup", wake);
+document.addEventListener("touchmove", ev => ev.preventDefault(), { passive:false });
+document.addEventListener("contextmenu", ev => ev.preventDefault());
+
+show();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
