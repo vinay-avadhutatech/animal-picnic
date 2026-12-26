@@ -11,3 +11,7 @@ A trimmed clip keeps the licence of its original.
 - `penguin.mp3`: [Vocal-individuality-cues-in-the-African-penguin-(Spheniscus-demersus)-a-source-filter-theory-srep17255-s2.oga](https://commons.wikimedia.org/wiki/File:Vocal-individuality-cues-in-the-African-penguin-(Spheniscus-demersus)-a-source-filter-theory-srep17255-s2.oga) by Favaro L, Gamba M, Alfieri C, Pessani D, McElligott A, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0)
 - `piglet.mp3`: [Pig grunt - Erdie.ogg](https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg) by erdie, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0)
 - `puppy.mp3`: [Barking of a dog.ogg](https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg) by Amada44, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0)
+
+## Colour words
+
+`colours/*.mp3` were generated with [Piper](https://github.com/OHF-Voice/piper1-gpl) using the `en_GB-cori-high` voice, trained on public domain LibriVox recordings, then pitched up.

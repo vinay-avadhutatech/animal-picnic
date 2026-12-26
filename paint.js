@@ -49,6 +49,24 @@
   const palette = screen.querySelector("#palette");
   let chosen = "pink", done = false;
 
+  // A short spoken name for each paint (see sounds/CREDITS.md).
+  const words = {};
+  for (const name of Object.keys(PAINTS)) fetch(`sounds/colours/${name}.mp3`)
+    .then(r => r.arrayBuffer())
+    .then(data => new OfflineAudioContext(1, 1, 44100).decodeAudioData(data))
+    .then(buffer => words[name] = buffer)
+    .catch(() => {});
+  let speaking;
+  function say(name) {
+    if (speaking) speaking.stop(); // a new colour cuts off the last word
+    speaking = null;
+    if (!words[name]) return pop();
+    speaking = audio.createBufferSource();
+    speaking.buffer = words[name];
+    speaking.connect(audio.destination);
+    speaking.start();
+  }
+
   // The two buttons that change screens need two taps, so a stray tap does nothing.
   function twice(button, action) {
     let timer;
@@ -120,7 +138,7 @@
     b.setAttribute("aria-label", name);
     if (name === chosen) b.className = "chosen";
     b.addEventListener("pointerdown", () => {
-      wake(); pop();
+      wake(); say(name);
       chosen = name;
       for (const other of palette.children) other.classList.toggle("chosen", other === b);
       hint();
