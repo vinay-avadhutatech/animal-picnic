@@ -19,23 +19,34 @@
   #animal { width:100%; height:100%; max-width:520px; transition:transform .5s ease-in; }
   #animal.gone { transform:translateX(120vw); }
   #animal.arriving { transition:none; transform:translateX(-120vw); }
-  #animal.chew { animation:chew .3s 3; }
-  #animal.hop { animation:hop .5s 2; }
+  #animal.chew { animation:chew .25s 3; }
+  #animal.hop { animation:hop .45s 2; }
+  #animal.spin { animation:spin .9s; }
+  #animal.dance { animation:dance .3s 4; }
+  #animal.sneeze { animation:sneeze .9s; }
+  #animal.shake { animation:shake .22s 5; }
+  #animal.green { filter:sepia(1) hue-rotate(50deg) saturate(2.5); }
   @keyframes chew { 50% { transform:scale(1.04,.94); } }
-  @keyframes hop { 50% { transform:translateY(-30px); } }
-  #foods { display:flex; justify-content:space-around; gap:8px; padding-bottom:16px; }
-  button { flex:1; max-width:130px; aspect-ratio:1; border:0; border-radius:28px; background:#fff;
-           box-shadow:0 6px 0 rgba(0,0,0,.18); touch-action:none; }
-  button:active { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.18); }
-  button svg { width:86%; height:86%; pointer-events:none; }
-  .flying { position:fixed; pointer-events:none; transition:transform .55s ease-in; z-index:5; }
-  .heart { position:fixed; pointer-events:none; font-size:44px; color:#ff4f7b; animation:rise 1.2s forwards; }
-  @keyframes rise { to { transform:translateY(-160px); opacity:0; } }
+  @keyframes hop { 50% { transform:translateY(-40px); } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes dance { 25% { transform:rotate(-12deg); } 75% { transform:rotate(12deg); } }
+  @keyframes sneeze { 45% { transform:scale(.92) rotate(-10deg); } 65% { transform:scale(1.12) rotate(8deg); } }
+  @keyframes shake { 25% { transform:translateX(-22px); } 75% { transform:translateX(22px); } }
+  #spots { display:flex; justify-content:space-around; align-items:flex-end; gap:8px; padding-bottom:20px; }
+  button { position:relative; flex:1; max-width:140px; aspect-ratio:1; border:0; background:none; touch-action:none; }
+  button svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  button .cover { transition:transform .25s, opacity .25s; }
+  button.open .cover { transform:translateY(28%) scale(.7); opacity:.55; }
+  button .item { opacity:0; transform:scale(.3); transition:transform .25s, opacity .25s; z-index:1; }
+  button.open .item { opacity:1; transform:translateY(-22%) scale(.85); }
+  .flying, .bit { position:fixed; pointer-events:none; z-index:5; }
+  .flying { transition:transform .45s ease-in; }
+  .bit { font-size:40px; transition:transform 1s ease-out, opacity 1s ease-in; }
 </style>
 </head>
 <body>
 <main id="stage"><svg id="animal" viewBox="0 0 300 300" role="img"></svg></main>
-<nav id="foods"></nav>
+<nav id="spots"></nav>
 
 <script>
 "use strict";
@@ -43,39 +54,65 @@ const INK = "#3a2a22";
 const c = (x,y,r,f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
 const e = (x,y,rx,ry,f,a=0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${a} ${x} ${y})"/>`;
 const p = (d,f,s="none",w=0) => `<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const eyes = y => c(118,y,11,INK)+c(182,y,11,INK)+c(122,y-4,4,"#fff")+c(186,y-4,4,"#fff");
-const mouth = (y,open) => open ? e(150,y+8,26,22,"#7a2233")+e(150,y+20,15,8,"#ff7b8e")
-                               : p(`M126 ${y} Q150 ${y+24} 174 ${y}`,"none",INK,7);
+let face = "smile"; // smile, open, shut or yuck
+const eyes = y => face === "shut"
+  ? p(`M104 ${y} q14 -14 28 0 M168 ${y} q14 -14 28 0`,"none",INK,7)
+  : face === "yuck"
+  ? p(`M106 ${y-11} l24 11 l-24 11 M194 ${y-11} l-24 11 l24 11`,"none",INK,7)
+  : c(118,y,11,INK)+c(182,y,11,INK)+c(122,y-4,4,"#fff")+c(186,y-4,4,"#fff");
+const mouth = y => face === "open" ? e(150,y+8,26,22,"#7a2233")+e(150,y+20,15,8,"#ff7b8e")
+  : face === "yuck" ? p(`M124 ${y+10} q13 -12 26 0 t26 0`,"none",INK,7)+p(`M140 ${y+10} q0 36 16 34 q14 -2 10 -34 z`,"#ff7b8e")
+  : p(`M126 ${y} Q150 ${y+24} 174 ${y}`,"none",INK,7);
 
 const FOODS = {
   carrot: p("M38 36 L64 62 L20 82 Z","#ff8a1f","#ff8a1f",10)+p("M52 46 L68 14 M52 46 L86 32 M52 46 L46 14","none","#3da63d",9),
   banana: p("M16 36 Q30 86 84 66 Q88 58 80 56 Q44 66 30 26 Z","#ffd93b","#c9a013",4)+p("M22 30 L18 18","none","#7a5a12",8),
   bone:   p("M30 70 L70 30","none","#d9b98a",24)+c(20,66,14,"#d9b98a")+c(34,80,14,"#d9b98a")+c(66,20,14,"#d9b98a")+c(80,34,14,"#d9b98a"),
-  fish:   e(44,50,32,22,"#4aa8e0")+p("M70 50 L92 28 L92 72 Z","#4aa8e0")+c(28,44,5,INK)+p("M46 34 Q58 50 46 66","none","#2b7fb3",5)
+  fish:   e(44,50,32,22,"#4aa8e0")+p("M70 50 L92 28 L92 72 Z","#4aa8e0")+c(28,44,5,INK)+p("M46 34 Q58 50 46 66","none","#2b7fb3",5),
+  apple:  c(38,58,26,"#e8453c")+c(62,58,26,"#e8453c")+p("M50 36 Q48 22 58 14","none","#7a4a22",7)+e(70,22,14,8,"#3da63d",-25),
+  honey:  p("M24 36 H76 Q90 62 72 86 H28 Q10 62 24 36 Z","#c97b2d")+e(50,36,28,9,"#ffc531")+p("M36 36 v16 M62 36 v24","none","#ffc531",9)
 };
 
 const ANIMALS = [
   { name:"bunny", food:"carrot",
-    draw: open => e(112,62,24,60,"#e9e2ee",-8)+e(188,62,24,60,"#e9e2ee",8)+e(112,66,11,42,"#ffb3c6",-8)+e(188,66,11,42,"#ffb3c6",8)
-      +c(150,175,100,"#e9e2ee")+eyes(152)+e(150,184,13,9,"#ff7b9c")+mouth(204,open)
-      +(open?"":p("M140 214 h9 v14 h-9 z M151 214 h9 v14 h-9 z","#fff",INK,2)),
+    draw: () => e(112,62,24,60,"#e9e2ee",-8)+e(188,62,24,60,"#e9e2ee",8)+e(112,66,11,42,"#ffb3c6",-8)+e(188,66,11,42,"#ffb3c6",8)
+      +c(150,175,100,"#e9e2ee")+eyes(152)+e(150,184,13,9,"#ff7b9c")+mouth(204)
+      +(face!=="smile"?"":p("M140 214 h9 v14 h-9 z M151 214 h9 v14 h-9 z","#fff",INK,2)),
     sound: () => { tone(900,1300,.09); tone(1000,1500,.09,.13); } },
   { name:"monkey", food:"banana",
-    draw: open => c(52,160,42,"#8a5a3b")+c(248,160,42,"#8a5a3b")+c(52,160,22,"#f2c9a0")+c(248,160,22,"#f2c9a0")
+    draw: () => c(52,160,42,"#8a5a3b")+c(248,160,42,"#8a5a3b")+c(52,160,22,"#f2c9a0")+c(248,160,22,"#f2c9a0")
       +c(150,160,105,"#8a5a3b")+c(118,145,42,"#f2c9a0")+c(182,145,42,"#f2c9a0")+e(150,205,74,55,"#f2c9a0")
-      +eyes(148)+c(140,184,5,INK)+c(160,184,5,INK)+mouth(208,open),
+      +eyes(148)+c(140,184,5,INK)+c(160,184,5,INK)+mouth(208),
     sound: () => [0,.16,.32].forEach(t => tone(420,780,.12,t,"triangle")) },
   { name:"puppy", food:"bone",
-    draw: open => c(150,162,100,"#e3a857")+e(62,150,34,78,"#8c5a2b",18)+e(238,150,34,78,"#8c5a2b",-18)
-      +e(150,205,62,48,"#fbe6c4")+eyes(140)+e(150,182,20,14,INK)+mouth(208,open),
+    draw: () => c(150,162,100,"#e3a857")+e(62,150,34,78,"#8c5a2b",18)+e(238,150,34,78,"#8c5a2b",-18)
+      +e(150,205,62,48,"#fbe6c4")+eyes(140)+e(150,182,20,14,INK)+mouth(208),
     sound: () => [0,.25].forEach(t => tone(520,180,.17,t,"sawtooth")) },
   { name:"kitten", food:"fish",
-    draw: open => p("M62 130 L68 34 L140 84 Z M238 130 L232 34 L160 84 Z","#f79a3c","#f79a3c",14)
+    draw: () => p("M62 130 L68 34 L140 84 Z M238 130 L232 34 L160 84 Z","#f79a3c","#f79a3c",14)
       +p("M80 100 L82 62 L112 84 Z M220 100 L218 62 L188 84 Z","#ffc2cf")+c(150,170,102,"#f79a3c")
-      +eyes(150)+p("M138 180 L162 180 L150 194 Z","#ff6f91")+mouth(204,open)
+      +eyes(150)+p("M138 180 L162 180 L150 194 Z","#ff6f91")+mouth(204)
       +p("M96 190 L34 180 M96 206 L38 216 M204 190 L266 180 M204 206 L262 216","none",INK,5),
-    sound: () => { tone(500,900,.25,0,"triangle"); tone(900,450,.45,.25,"triangle"); } }
+    sound: () => { tone(500,900,.25,0,"triangle"); tone(900,450,.45,.25,"triangle"); } },
+  { name:"piglet", food:"apple",
+    draw: () => p("M70 110 L58 36 L130 76 Z M230 110 L242 36 L170 76 Z","#f48fae","#f48fae",14)
+      +c(150,170,102,"#ffb3c8")+eyes(138)+e(150,180,44,30,"#f48fae")+e(134,180,7,11,"#b0506e")+e(166,180,7,11,"#b0506e")+mouth(222),
+    sound: () => [0,.2].forEach(t => tone(300,160,.14,t,"square")) },
+  { name:"bear", food:"honey",
+    draw: () => c(76,84,38,"#a9713f")+c(224,84,38,"#a9713f")+c(76,84,18,"#e8c093")+c(224,84,18,"#e8c093")
+      +c(150,168,108,"#a9713f")+eyes(142)+e(150,206,56,46,"#e8c093")+e(150,184,18,12,INK)+mouth(212),
+    sound: () => tone(180,90,.5,0,"sawtooth") }
 ];
+
+const COVERS = [
+  c(30,66,24,"#3f9e46")+c(70,66,24,"#3f9e46")+c(50,48,28,"#4fb656")+e(50,80,42,16,"#3f9e46")+c(36,52,5,"#ff5d73")+c(66,60,5,"#ff5d73"),
+  p("M14 42 H86 V90 H14 Z","#d59a55","#a8702f",4)+p("M10 30 H90 V46 H10 Z","#e8b271","#a8702f",4)+p("M50 32 V88","none","#a8702f",6),
+  p("M22 46 Q50 4 78 46","none","#9a6428",8)+p("M12 46 H88 L76 90 H24 Z","#c98d45","#9a6428",4)+p("M18 62 H82 M22 76 H78","none","#9a6428",4)
+];
+const CRITTERS = {
+  frog: e(50,66,34,26,"#5cc04f")+c(34,40,13,"#5cc04f")+c(66,40,13,"#5cc04f")+c(34,38,6,INK)+c(66,38,6,INK)+p("M34 66 Q50 80 66 66","none",INK,5),
+  butterfly: e(30,38,20,24,"#c06bf0")+e(70,38,20,24,"#c06bf0")+e(32,68,16,16,"#ff9ad1")+e(68,68,16,16,"#ff9ad1")+e(50,52,6,32,INK)
+};
 
 // Sound is generated on the device; there are no audio files.
 let audio;
@@ -98,65 +135,150 @@ function tone(from, to, length, delay=0, type="sine") {
   o.connect(g).connect(audio.destination);
   o.start(t); o.stop(t + length + 0.05);
 }
-const munch = () => [0,.3,.6].forEach(t => tone(240,90,.12,t,"square"));
+const munch = () => [0,.25,.5].forEach(t => tone(240,90,.12,t,"square"));
 const yay = () => [523,659,784,1047].forEach((f,i) => tone(f,f,.18,i*.11,"triangle"));
+const pop = () => tone(300,800,.12);
+function noise(length, delay) {
+  const b = audio.createBuffer(1, audio.sampleRate*length, audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = b; g.gain.value = .35;
+  src.connect(g).connect(audio.destination);
+  src.start(audio.currentTime + delay);
+}
 
 const stage = document.getElementById("animal");
-const tray = document.getElementById("foods");
+const nav = document.getElementById("spots");
 const wait = ms => new Promise(r => setTimeout(r, ms));
-let index = 0, bites = 0, busy = false;
+const shuffle = list => list.map(v => [Math.random(), v]).sort((a,b) => a[0]-b[0]).map(x => x[1]);
+const icon = (art, cls) => `<svg class="${cls}" viewBox="0 0 100 100">${art}</svg>`;
+let index = 0, busy = false, spots = [];
 
-function show(open=false) {
+function show(expression="smile") {
   const a = ANIMALS[index];
-  const bubble = c(254,48,44,"#fff")+c(222,92,10,"#fff")+`<g transform="translate(222 16) scale(.64)">${FOODS[a.food]}</g>`;
-  stage.innerHTML = a.draw(open) + bubble;
+  face = expression;
+  // no bubble while yucky, so the wanted food never turns green with the face
+  const bubble = face === "yuck" ? "" : c(254,48,44,"#fff")+c(222,92,10,"#fff")+`<g transform="translate(222 16) scale(.64)">${FOODS[a.food]}</g>`;
+  stage.innerHTML = a.draw() + bubble;
   stage.setAttribute("aria-label", a.name);
 }
 
-function hearts() {
-  for (let i = 0; i < 6; i++) {
-    const h = document.createElement("div");
-    h.className = "heart"; h.textContent = "♥";
-    h.style.left = 10 + i*14 + "vw"; h.style.top = 35 + (i%2)*12 + "vh";
-    document.body.append(h);
-    setTimeout(() => h.remove(), 1300);
+// Small things that burst out of the animal: hearts, notes, bubbles, sneeze bits.
+function burst(symbol, color) {
+  const at = stage.getBoundingClientRect();
+  for (let i = 0; i < 8; i++) {
+    const bit = document.createElement("div");
+    bit.className = "bit"; bit.textContent = symbol; bit.style.color = color;
+    bit.style.left = at.left + at.width/2 - 15 + "px"; bit.style.top = at.top + at.height/2 + "px";
+    document.body.append(bit);
+    bit.getBoundingClientRect();
+    const angle = i * Math.PI / 4;
+    bit.style.transform = `translate(${Math.cos(angle)*160}px,${Math.sin(angle)*160}px)`;
+    bit.style.opacity = 0;
+    setTimeout(() => bit.remove(), 1100);
   }
 }
 
-async function feed(key, button) {
-  if (busy) return;
-  busy = true;
-  show(true);
-  const from = button.getBoundingClientRect(), to = stage.getBoundingClientRect();
+// Each reaction: face to show, animation, sound and effect.
+const HAPPY = [
+  ["shut","hop",   () => { yay(); burst("\u2665","#ff4f7b"); }],
+  ["shut","spin",  () => { yay(); burst("\u2605","#ffb300"); }],
+  ["shut","dance", () => { [392,523,392,659,523,784].forEach((f,i) => tone(f,f,.14,i*.14,"triangle")); burst("\u266a","#7b3fe4"); }],
+  ["open","hop",   () => { tone(130,55,.6,0,"sawtooth"); burst("\u25cb","#fff"); }] // burp
+];
+const FUNNY = [
+  ["shut","sneeze", () => { tone(300,700,.35); noise(.35,.42); setTimeout(() => burst("\u2022","#fff"), 450); }],
+  ["yuck","shake",  () => { tone(350,120,.6,0,"sawtooth"); }],
+  ["yuck","green",  () => { [330,300,270,200].forEach((f,i) => tone(f,f*.9,.2,i*.2,"square")); }],
+  ["open","spin",   () => { tone(200,1200,.45); tone(1200,200,.45,.45); burst("\u2737","#ffd93b"); }]
+];
+const last = new Map();
+function pick(list) { // never the same reaction twice in a row
+  const choices = list.filter(x => x !== last.get(list));
+  const choice = choices[Math.random()*choices.length|0];
+  last.set(list, choice);
+  return choice;
+}
+async function react(list) {
+  const [expression, move, effect] = pick(list);
+  show(expression);
+  stage.classList.add(move); effect();
+  await wait(1200);
+  stage.classList.remove(move);
+  show();
+}
+
+// Hide the wanted food, one other food and one surprise, in random order.
+function hide() {
+  const want = ANIMALS[index].food;
+  const other = shuffle(Object.keys(FOODS).filter(k => k !== want))[0];
+  const critter = shuffle(Object.keys(CRITTERS))[0];
+  const contents = shuffle([want, other, critter]);
+  const covers = shuffle([...COVERS]);
+  spots.forEach((s, i) => {
+    s.content = contents[i];
+    s.button.className = "";
+    s.button.setAttribute("aria-label", "hiding place");
+    s.button.innerHTML = icon(covers[i], "cover") + icon(FOODS[s.content] || CRITTERS[s.content], "item");
+  });
+}
+
+async function tapSpot(spot) {
+  if (busy || spot.content === null) return;
+  const { button, content } = spot;
+
+  if (!button.classList.contains("open")) { // first tap: look inside
+    button.classList.add("open");
+    button.setAttribute("aria-label", content);
+    pop();
+    if (!CRITTERS[content]) return;
+    busy = true;
+    await wait(300);
+    if (content === "frog") [0,.22].forEach(t => tone(160,420,.12,t,"square"));
+    else [900,1100,1300,1500].forEach((f,i) => tone(f,f,.08,i*.1));
+    const item = button.querySelector(".item");
+    await item.animate([
+      { transform:"translateY(-22%) scale(.85)" },
+      { transform:"translate(30%,-160%) scale(1.1)" },
+      { transform:"translate(-60%,-600%) scale(.8)", opacity:0 }
+    ], { duration:900, easing:"ease-in" }).finished;
+    item.remove();
+    spot.content = null;
+    busy = false;
+    return;
+  }
+
+  busy = true; // second tap: give the food to the animal
+  spot.content = null;
+  const item = button.querySelector(".item");
+  const from = item.getBoundingClientRect(), to = stage.getBoundingClientRect();
   const fly = document.createElement("div");
   fly.className = "flying";
   Object.assign(fly.style, { left:from.left+"px", top:from.top+"px", width:from.width+"px", height:from.height+"px" });
-  fly.innerHTML = button.innerHTML;
+  fly.innerHTML = `<svg viewBox="0 0 100 100" width="100%" height="100%">${FOODS[content]}</svg>`;
+  item.remove();
+  show("open");
   document.body.append(fly);
   fly.getBoundingClientRect(); // apply the start position before moving
   const dx = to.left + to.width/2 - (from.left + from.width/2);
   const dy = to.top + to.height*0.72 - (from.top + from.height/2);
-  fly.style.transform = `translate(${dx}px,${dy}px) scale(.4)`;
-  await wait(580);
+  fly.style.transform = `translate(${dx}px,${dy}px) scale(.5)`;
+  await wait(470);
   fly.remove();
 
-  show(false);
+  show();
   stage.classList.add("chew"); munch();
-  await wait(950);
+  await wait(750);
   stage.classList.remove("chew");
 
-  // Every food is fine; the favourite just gets a bigger cheer.
-  if (key === ANIMALS[index].food) { hearts(); yay(); stage.classList.add("hop"); }
-  else ANIMALS[index].sound();
-  await wait(1100);
-  stage.classList.remove("hop");
-
-  if (++bites === 3) {
-    bites = 0;
+  if (content !== ANIMALS[index].food) {
+    await react(FUNNY);
+  } else {
+    await react(HAPPY);
     stage.classList.add("gone");
     await wait(550);
     index = (index + 1) % ANIMALS.length;
-    show();
+    show(); hide();
     stage.classList.replace("gone", "arriving");
     stage.getBoundingClientRect();
     stage.classList.remove("arriving");
@@ -166,21 +288,30 @@ async function feed(key, button) {
   busy = false;
 }
 
-// pointerdown, not click: a finger that slides while tapping still counts.
-for (const key of Object.keys(FOODS)) {
-  const b = document.createElement("button");
-  b.setAttribute("aria-label", key);
-  b.innerHTML = `<svg viewBox="0 0 100 100">${FOODS[key]}</svg>`;
-  b.addEventListener("pointerdown", () => { wake(); feed(key, b); });
-  b.addEventListener("pointerup", wake);
-  tray.append(b);
+async function tickle() {
+  if (busy) return;
+  busy = true;
+  ANIMALS[index].sound();
+  stage.classList.add("dance");
+  await wait(1200);
+  stage.classList.remove("dance");
+  busy = false;
 }
-stage.addEventListener("pointerdown", () => { wake(); if (!busy) ANIMALS[index].sound(); });
+
+// pointerdown, not click: a finger that slides while tapping still counts.
+for (let i = 0; i < 3; i++) {
+  const spot = { button: document.createElement("button"), content: null };
+  spot.button.addEventListener("pointerdown", () => { wake(); tapSpot(spot); });
+  spot.button.addEventListener("pointerup", wake);
+  spots.push(spot);
+  nav.append(spot.button);
+}
+stage.addEventListener("pointerdown", () => { wake(); tickle(); });
 stage.addEventListener("pointerup", wake);
 document.addEventListener("touchmove", ev => ev.preventDefault(), { passive:false });
 document.addEventListener("contextmenu", ev => ev.preventDefault());
 
-show();
+show(); hide();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
