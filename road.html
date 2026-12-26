@@ -19,7 +19,7 @@ const FRIENDS = ["🐰","🐸","🐻","🐶","🐱","🐷","🐼","🐵","🐮",
 const SEATS = 5, CAR_Z = .05, SPEED = .2;
 let W, H, horizon, turned = false;
 let lane = 1, carLane = 1, hop = 0, travelled = 0, spawnIn = .5, spawned = 0, party = 0, wheelTurn = 0;
-let things = [], riders = [], scenery = [], audio, level = null, tilting = false;
+let things = [], riders = [], scenery = [], audio, tilting = false, asked = false, lean = null, zone = 1;
 
 // The game is always landscape. If the phone reports portrait (rotation lock), draw it sideways.
 function resize() {
@@ -66,7 +66,9 @@ function spawn() {
 
 function update(dt) {
   carLane += (lane - carLane) * Math.min(1, dt * 4);
-  wheelTurn += (Math.max(-1, Math.min(1, lane - carLane)) * 1.2 - wheelTurn) * Math.min(1, dt * 8);
+  // the wheel follows the phone; without tilt it turns with the lane change
+  const turnTo = lean === null ? Math.max(-1, Math.min(1, lane - carLane)) * 1.2 : Math.max(-1.4, Math.min(1.4, lean * Math.PI / 180 * 2));
+  wheelTurn += (turnTo - wheelTurn) * Math.min(1, dt * 8);
   hop = Math.max(0, hop - dt * 2);
   travelled += dt * SPEED;
   if (party > 0) {
@@ -177,6 +179,9 @@ function drawDashboard() {
   const [tx, ty] = tiltSpot();
   disc(tilting ? "#ffe27a" : "rgba(255,255,255,.85)", tx, ty, 24);
   emoji("📱", tx, ty + 14, 24);
+  // for a grown-up: shows whether the tilt sensor is answering
+  g.font = "13px sans-serif"; g.fillStyle = "#234";
+  g.fillText(!asked ? "tap to start tilt" : lean === null ? "no tilt signal" : `tilt ${Math.round(lean)}°`, tx, ty + 46);
 }
 
 function drawParty() {
@@ -211,28 +216,39 @@ canvas.addEventListener("pointerdown", ev => {
 });
 canvas.addEventListener("pointerup", wake);
 
-// Held sideways, turning the phone like a wheel changes "beta".
-function onTilt(ev) {
-  if (ev.beta === null) return;
+// Tilt is read from gravity, which works whether the phone is held upright like a wheel or flat like a tray.
+// iPhones report gravity with the opposite sign to other devices.
+const needsPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
+function onMotion(ev) {
+  const gravity = ev.accelerationIncludingGravity;
+  if (!gravity || gravity.y === null) return;
   const angle = screen.orientation?.angle ?? window.orientation ?? 0;
-  const turnedValue = !turned && (angle === 270 || angle === -90) ? -ev.beta : ev.beta;
-  if (level === null) level = turnedValue;
-  const lean = turnedValue - level;
-  if (lean < -12) lane = 0;
-  else if (lean > 12) lane = 2;
-  else if (Math.abs(lean) < 6) lane = 1;
+  const held = !turned && (angle === 270 || angle === -90) ? -1 : 1; // which way up the phone is
+  const along = gravity.y * (needsPermission ? -1 : 1) * held / 9.81;
+  const degrees = Math.asin(Math.max(-1, Math.min(1, along))) * 180 / Math.PI;
+  lean = lean === null ? degrees : lean + (degrees - lean) * .3; // smooth out shaky hands
+  // change lane only when the lean moves to a new zone, so a tap is not undone at once
+  const next = lean < -10 ? 0 : lean > 10 ? 2 : Math.abs(lean) < 6 ? 1 : zone;
+  if (next !== zone) lane = zone = next;
 }
-// iPhone only grants motion access from a click.
+function stopTilt() {
+  removeEventListener("devicemotion", onMotion);
+  tilting = false; lean = null;
+}
+// Tilt starts at the first touch. iPhone only asks for motion access from a click.
 canvas.addEventListener("click", async ev => {
   const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
-  if (Math.hypot(x - tx, y - ty) >= 34) return;
-  if (tilting) { tilting = false; return removeEventListener("deviceorientation", onTilt); }
-  if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
-    const answer = await DeviceOrientationEvent.requestPermission().catch(() => "denied");
+  const onSwitch = Math.hypot(x - tx, y - ty) < 34;
+  if (tilting) { if (onSwitch) stopTilt(); return; }
+  if (asked && !onSwitch) return;
+  asked = true;
+  if (needsPermission) {
+    const answer = await DeviceMotionEvent.requestPermission().catch(() => "denied");
     if (answer !== "granted") return;
   }
-  tilting = true; level = null;
-  addEventListener("deviceorientation", onTilt);
+  if (tilting) return;
+  tilting = true; zone = 1;
+  addEventListener("devicemotion", onMotion);
 });
 </script>
 </body>
