@@ -2,7 +2,7 @@
 
 A tap-only game for a 3 year old: feed the animals, paint them, or drive the animal taxi. No ads, purchases, tracking or links.
 
-**Play:** https://vinay-avadhutatech.github.io/animal-picnic/
+**Play:** https://vinay-avadhutatech.github.io/avani-games/
 
 ## Put it on an iPhone
 

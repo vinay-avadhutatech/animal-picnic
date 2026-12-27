@@ -4,7 +4,7 @@ Static PWA, no build step, hosted on GitHub Pages from `main`.
 
 ## Resource scope
 
-- GitHub: `vinay-avadhutatech/animal-picnic` (public). Nothing else: no Supabase, no Cloudflare.
+- GitHub: `vinay-avadhutatech/avani-games` (public). Nothing else: no Supabase, no Cloudflare.
 
 ## Rules
 
