@@ -167,7 +167,7 @@
   choice("paint the animals", "🎨", () => { menu.classList.add("off"); screen.classList.add("on"); draw(); });
   choice("drive the car", "🚗", () => { location.href = "road.html"; });
 
-  twice(home, () => { if (!busy) menu.classList.remove("off"); });
+  twice(home, () => { if (busy) return; screen.classList.remove("on"); menu.classList.remove("off"); });
   twice(back, () => { screen.classList.remove("on"); menu.classList.remove("off"); });
   twice(next, () => { index = nextAnimal(); draw(); play(); });
 })();
