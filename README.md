@@ -1,6 +1,6 @@
 # Animal Picnic
 
-A tap-only game for a 3 year old: feed the animals, paint them, drive the animal taxi, or give a cartoon girl a makeover. No ads, purchases, tracking or links.
+A tap-only game for a 3 year old: feed the animals, paint them, drive the animal taxi, give a cartoon girl a makeover, or cook a dish from shopping to serving. No ads, purchases, tracking or links.
 
 **Play:** https://vinay-avadhutatech.github.io/avani-games/
 
