@@ -1,7 +1,7 @@
 // Keeps a copy on the phone so the game opens without internet.
 // Change the version number whenever a file changes.
-const CACHE = "picnic-v12";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon.png", "paint.js", "makeover.js", "cooking.js", "sorter.js", "evening.js", "road.html",
+const CACHE = "picnic-v13";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon.png", "paint.js", "makeover.js", "cooking.js", "sorter.js", "evening.js", "road.html", "squirt.js", "run.js", "runner.html",
   "sounds/colours/red.mp3", "sounds/colours/orange.mp3", "sounds/colours/yellow.mp3", "sounds/colours/green.mp3", "sounds/colours/blue.mp3", "sounds/colours/purple.mp3", "sounds/colours/pink.mp3", "sounds/colours/brown.mp3", "sounds/colours/peach.mp3", "sounds/colours/grey.mp3", "sounds/colours/white.mp3",
   "sounds/cow.mp3", "sounds/frog.mp3", "sounds/hen.mp3", "sounds/kitten.mp3", "sounds/monkey.mp3", "sounds/penguin.mp3", "sounds/piglet.mp3", "sounds/puppy.mp3"];
 

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Forest Run</title>
+<style>
+  * { margin:0; padding:0; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; touch-action:none; background:#aee2ff; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+</style>
+</head>
+<body>
+<canvas id="path"></canvas>
+<script src="run.js"></script>
+<script>
+"use strict";
+const canvas = document.getElementById("path"), g = canvas.getContext("2d");
+// Friends seen from behind.
+const FRIENDS = [
+  { fur:"#e9e2ee", inner:"#ffb3c6", ears:"long" },   // bunny
+  { fur:"#f79a3c", inner:"#ffc2cf", ears:"point" },  // kitten
+  { fur:"#e3a857", inner:"#8c5a2b", ears:"flop" },   // puppy
+  { fur:"#a9713f", inner:"#e8c093", ears:"round" },  // bear
+  { fur:"#ffb3c8", inner:"#f48fae", ears:"point" },  // piglet
+  { fur:"#fff",    inner:"#3a2a22", ears:"round" }   // panda
+];
+let W, H, turned = 0;
+let state = Run.fresh(), friend = Math.random() * FRIENDS.length | 0, at = 1, tumble = 0, zone = 1;
+let scenery = [], audio, lean = null, asked = false, homeArmed = 0;
+
+// Held upright. If tilting makes the phone rotate its screen, draw it turned back.
+function resize() {
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = innerWidth * ratio; canvas.height = innerHeight * ratio;
+  const angle = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360;
+  turned = innerWidth > innerHeight && (angle === 90 || angle === 270) ? angle : 0;
+  W = turned ? innerHeight : innerWidth; H = turned ? innerWidth : innerHeight;
+  if (turned === 90) g.setTransform(0, -ratio, ratio, 0, 0, innerHeight * ratio);
+  else if (turned === 270) g.setTransform(0, ratio, -ratio, 0, innerWidth * ratio, 0);
+  else g.setTransform(ratio, 0, 0, ratio, 0, 0);
+}
+addEventListener("resize", resize); resize();
+const toGame = ev => turned === 90 ? [innerHeight - ev.clientY, ev.clientX]
+  : turned === 270 ? [ev.clientY, innerWidth - ev.clientX] : [ev.clientX, ev.clientY];
+
+function wake() {
+  if (!audio) {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audio.state !== "running") audio.resume();
+}
+function tone(freq, delay=0, length=.15, type="triangle") {
+  if (!audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), v = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  v.gain.setValueAtTime(.12, t); v.gain.exponentialRampToValueAtTime(.001, t + length);
+  o.connect(v).connect(audio.destination); o.start(t); o.stop(t + length + .02);
+}
+const cheer = () => window.Evening?.dusk() ? Evening.soft() : [523,659,784,1047,784,1047].forEach((f,i) => tone(f, i*.13, .2));
+
+// 1 at the runner's feet, smaller further away.
+const size = z => (1 + Run.RUNNER * 6) / (1 + Math.max(z, -.1) * 6);
+const horizon = () => H * .28;
+const yAt = z => horizon() + (H * .74 - horizon()) * size(z);
+// l is a lane (0 to 2); the far end of the path swings with the bend.
+const xAt = (l, z) => W / 2 + Run.bend(state.time) * W * .3 * Math.max(0, 1 - size(z)) + (l - 1) * W * .3 * size(z);
+
+function update(dt) {
+  at += (state.lane + state.drift - at) * Math.min(1, dt * 8);
+  tumble = Math.max(0, tumble - dt);
+  for (const event of Run.tick(state, dt)) {
+    if (event === "fruit") { tone(660); tone(990, .1); }
+    else if (event === "clear") tone(1200, 0, .1);
+    else if (event === "bump") { tumble = .8; [500,700,550,750].forEach((f,i) => tone(f, i*.1, .09)); }
+    else if (event === "picnic") { cheer(); window.Evening?.roundEnd(); }
+    else if (event === "again") friend = (friend + 1) % FRIENDS.length;
+  }
+  if (state.party > 0) return;
+  if (Math.random() < dt * 5) scenery.push({ z:1, side:Math.random() < .5 ? -1 : 1, face:["🌳","🌲","🌲","🌷","🍄"][Math.random()*5|0] });
+  for (const s of scenery) s.z -= Run.SPEED * dt;
+  scenery = scenery.filter(s => s.z > -.08);
+}
+
+function disc(colour, x, y, rx, ry = rx, angle = 0) {
+  g.fillStyle = colour; g.beginPath(); g.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2); g.fill();
+}
+function emoji(face, x, y, px) {
+  g.font = `${px}px sans-serif`; g.textAlign = "center"; g.textBaseline = "bottom";
+  g.fillStyle = "#000"; g.fillText(face, x, y);
+}
+function quad(colour, points) {
+  g.fillStyle = colour; g.beginPath();
+  points.forEach(([x,y], i) => i ? g.lineTo(x,y) : g.moveTo(x,y));
+  g.closePath(); g.fill();
+}
+
+function thing(t) {
+  const s = size(t.z), x = xAt(t.lane, t.z), y = yAt(t.z), w = W * .26 * s;
+  if (t.kind === "fruit") return emoji(["🍎","🍓","🍌"][t.lane], x, y - w * .1, w * .6);
+  if (t.kind === "puddle") { disc("#3f8fe0", x, y, w * .55, w * .2); disc("#8fd0ff", x - w * .1, y - w * .03, w * .25, w * .07); return; }
+  g.fillStyle = "#8a5a30"; g.beginPath(); g.roundRect(x - w * .55, y - w * .3, w * 1.1, w * .3, w * .15); g.fill();
+  disc("#e8c093", x + w * .5, y - w * .15, w * .1, w * .15);
+}
+
+function runner() {
+  const f = FRIENDS[friend], r = Math.min(W * .11, H * .07);
+  const air = Run.airborne(state) ? Math.sin(Math.PI * (state.time - state.jumpedAt) / Run.JUMP) : 0;
+  const bob = air || tumble ? 0 : Math.abs(Math.sin(state.time * 9)) * r * .15;
+  const x = xAt(at, Run.RUNNER), ground = yAt(Run.RUNNER);
+  disc("rgba(0,0,0,.2)", x, ground, r * (1 - air * .4), r * .25 * (1 - air * .4));
+  g.save();
+  g.translate(x, ground - r * 1.2 - air * H * .14 - bob);
+  if (tumble) g.rotate((1 - tumble / .8) * Math.PI * 2);
+  const step = air || tumble ? 0 : Math.sin(state.time * 9) * r * .25;
+  disc(f.fur, -r * .45, r + step, r * .28, r * .4); disc(f.fur, r * .45, r - step, r * .28, r * .4);
+  disc(f.fur, 0, r * .35, r * .8, r * .85); // body
+  for (const side of [-1, 1]) {
+    if (f.ears === "long") { disc(f.fur, side * r * .35, -r * 1.55, r * .22, r * .7, side * .15); disc(f.inner, side * r * .35, -r * 1.55, r * .1, r * .5, side * .15); }
+    else if (f.ears === "point") quad(f.fur, [[side * r * .2, -r * 1.1], [side * r * .75, -r * 1.55], [side * r * .72, -r * .6]]);
+    else if (f.ears === "round") disc(f.fur === "#fff" ? f.inner : f.fur, side * r * .55, -r * 1.05, r * .3);
+  }
+  disc(f.fur, 0, -r * .55, r * .72); // head
+  if (f.ears === "flop") for (const side of [-1, 1]) disc(f.inner, side * r * .7, -r * .45, r * .25, r * .55, -side * .3);
+  disc(f.inner, 0, r * .65, r * .22); // tail
+  g.restore();
+}
+
+// Buttons, as [x, y, radius].
+const homeSpot = () => [50, 70, 30];
+const leftSpot = () => [58, H - 74, 40];
+const rightSpot = () => [W - 58, H - 74, 40];
+function button([x, y, r], face, colour = "rgba(255,255,255,.9)") {
+  disc(colour, x, y, r);
+  emoji(face, x, y + r * .55, r);
+}
+
+function draw() {
+  g.fillStyle = "#aee2ff"; g.fillRect(0, 0, W, H);
+  emoji("☀️", W * .82, horizon(), 54);
+  g.fillStyle = "#6fae4a"; g.fillRect(0, horizon(), W, H - horizon());
+  // the path, in slices so that it can curve
+  for (let z = 1; z > -.1; z -= .05) {
+    const a = z, b = z - .052;
+    quad(Math.floor((z + state.time * Run.SPEED) * 10) % 2 ? "#d9a866" : "#d09e5c",
+      [[xAt(-.6, a), yAt(a)], [xAt(2.6, a), yAt(a)], [xAt(2.6, b), yAt(b)], [xAt(-.6, b), yAt(b)]]);
+  }
+  quad("#d09e5c", [[xAt(-.6, -.1), yAt(-.1)], [xAt(2.6, -.1), yAt(-.1)], [W * 1.4, H], [-W * .4, H]]);
+  const items = [...scenery.map(s => ({ z:s.z, draw:() => emoji(s.face, xAt(s.side < 0 ? -1.2 : 3.2, s.z), yAt(s.z), W * .34 * size(s.z)) })),
+                 ...state.things.map(t => ({ z:t.z, draw:() => thing(t) })),
+                 { z:Run.RUNNER, draw:runner }].sort((a, b) => b.z - a.z);
+  for (const item of items) item.draw();
+
+  for (let i = 0; i < Run.FRUIT; i++) {
+    const x = W * .34 + i * Math.min(46, W * .12);
+    disc("#fff", x, 70, 18);
+    if (i < state.fruit) emoji("🍎", x, 84, 26);
+  }
+  const armed = performance.now() < homeArmed;
+  button(homeSpot(), "🏠", armed ? "#ffe27a" : "#fff");
+  button(leftSpot(), "⬅️"); button(rightSpot(), "➡️");
+  // for a grown-up: shows whether the tilt sensor is answering
+  g.font = "12px sans-serif"; g.textAlign = "center"; g.fillStyle = "#234";
+  g.fillText(!asked ? "tap to start tilt" : lean === null ? "no tilt signal" : `tilt ${Math.round(lean)}°`, W / 2, H - 12);
+
+  if (state.party > 0) {
+    g.fillStyle = "rgba(255,247,232,.93)"; g.fillRect(0, 0, W, H);
+    emoji("🧺", W / 2, H * .45, H * .18);
+    ["🍎","🍓","🍌","🍎","🍓"].forEach((f, i) => emoji(f, W / 2 + (i - 2) * W * .17, H * .6 - Math.abs(Math.sin(state.party * 5 + i)) * H * .06, W * .13));
+    if (!window.Evening?.dusk()) for (let i = 0; i < 20; i++) emoji(i % 2 ? "⭐" : "🎈", (i * 137) % W, (i * 71 + (Run.PARTY - state.party) * 110) % H, 26);
+  }
+}
+
+let last = null;
+function frame(now) {
+  const dt = last === null ? 0 : Math.min((now - last) / 1000, .1);
+  last = now;
+  if (!window.Evening?.asleep()) update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const on = ([x, y, r], px, py) => Math.hypot(px - x, py - y) < r + 8;
+// Arrows steer, the house leaves (two taps), a tap anywhere else jumps.
+canvas.addEventListener("pointerdown", ev => {
+  wake();
+  const [x, y] = toGame(ev);
+  if (on(homeSpot(), x, y)) {
+    if (performance.now() < homeArmed) location.href = "./";
+    else { homeArmed = performance.now() + 2000; tone(660); }
+  }
+  else if (on(leftSpot(), x, y)) Run.steer(state, -1);
+  else if (on(rightSpot(), x, y)) Run.steer(state, 1);
+  else if (Run.jump(state)) { tone(400); tone(800, .08); }
+});
+canvas.addEventListener("pointerup", wake);
+
+// Tilt is read from gravity. iPhones report it with the opposite sign to other devices.
+const needsPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
+function onMotion(ev) {
+  const gravity = ev.accelerationIncludingGravity;
+  if (!gravity || gravity.x === null) return;
+  const along = gravity.x * (needsPermission ? 1 : -1) / 9.81; // positive is right side down
+  const degrees = Math.asin(Math.max(-1, Math.min(1, along))) * 180 / Math.PI;
+  lean = lean === null ? degrees : lean + (degrees - lean) * .3; // smooth out shaky hands
+  const next = Run.laneFromTilt(lean, zone);
+  if (next !== zone) { zone = next; Run.steer(state, zone - state.lane); }
+}
+// Tilt starts at the first touch. iPhone only asks for motion access from a click.
+canvas.addEventListener("click", async () => {
+  if (asked) return;
+  asked = true;
+  if (needsPermission) {
+    const answer = await DeviceMotionEvent.requestPermission().catch(() => "denied");
+    if (answer !== "granted") return;
+  }
+  addEventListener("devicemotion", onMotion);
+});
+</script>
+<script src="evening.js"></script>
+</body>
+</html>

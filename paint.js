@@ -167,6 +167,7 @@
   choice("feed the animals", "🐰", () => { menu.classList.add("off"); show(); hide(); });
   choice("paint the animals", "🎨", () => { menu.classList.add("off"); screen.classList.add("on"); draw(); });
   choice("drive the car", "🚗", () => { location.href = "road.html"; });
+  choice("run in the forest", "🏃", () => { location.href = "runner.html"; });
 
   twice(home, () => { if (busy) return; screen.classList.remove("on"); menu.classList.remove("off"); });
   twice(back, () => { screen.classList.remove("on"); menu.classList.remove("off"); });
