@@ -306,6 +306,7 @@
         if (bites < 3) return;
         meal.textContent = "🍽️"; meal.classList.remove("next");
         yay(); burst("♥", "#ff4f7b"); speak("Yummy");
+        window.Evening?.roundEnd();
         later(2600, chooseDish);
       });
     });

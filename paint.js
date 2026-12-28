@@ -126,6 +126,7 @@
     pop();
     if (!done && [...canvas.querySelectorAll(".part")].every(p => p.dataset.painted)) {
       done = true;
+      window.Evening?.roundEnd();
       yay(); burst("★", "#ffb300");
       setTimeout(play, 700);
       next.classList.add("armed"); // invite her to the next one

@@ -4,6 +4,8 @@ A game for a 3 year old: feed the animals, paint them, drive the animal taxi, gi
 
 **Play:** https://vinay-avadhutatech.github.io/avani-games/
 
+After about 15 minutes of play it turns to evening and the animals go to bed for an hour. A grown-up can wake them by tapping the four screen corners, clockwise from the top left, within 5 seconds.
+
 ## Put it on an iPhone
 
 1. Open the link in Safari.

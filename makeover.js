@@ -86,6 +86,7 @@
 
   function draw(mood = "calm") { svg.innerHTML = art(GIRLS[which], look, mood); }
   function sparkle(spots, symbol = "✨") {
+    if (window.Evening?.dusk()) return;
     for (const [x, y] of spots)
       svg.insertAdjacentHTML("beforeend", `<text class="spark" x="${x}" y="${y}" text-anchor="middle">${symbol}</text>`);
   }
@@ -175,12 +176,13 @@
     react([[100,120],[200,140],[130,220],[60,320],[240,320],[190,70]], "🫧");
   });
   tap(mirror, () => {
+    window.Evening?.roundEnd();
     yay();
     svg.classList.add("show", "wiggle");
     react([[40,60],[260,60],[30,200],[270,200],[150,10],[90,390],[210,390]], "💖");
     setTimeout(() => svg.classList.remove("show", "wiggle"), 1400);
   });
-  tap(next, () => { start((which + 1) % GIRLS.length); tone(300,900,.25); sparkle(SPOTS.hair); });
+  tap(next, () => { window.Evening?.roundEnd(); start((which + 1) % GIRLS.length); tone(300,900,.25); sparkle(SPOTS.hair); });
   tap(svg, () => {
     [800,1000,900,1200].forEach((f,i) => tone(f,f*1.1,.09,i*.1,"triangle"));
     svg.classList.add("wiggle"); setTimeout(() => svg.classList.remove("wiggle"), 900);

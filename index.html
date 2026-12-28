@@ -193,7 +193,8 @@ function tone(from, to, length, delay=0, type="sine") {
   o.start(t); o.stop(t + length + 0.05);
 }
 const munch = () => [0,.25,.5].forEach(t => tone(240,90,.12,t,"square"));
-const yay = () => [523,659,784,1047].forEach((f,i) => tone(f,f,.18,i*.11,"triangle"));
+const yay = () => window.Evening?.dusk() ? Evening.soft()
+  : [523,659,784,1047].forEach((f,i) => tone(f,f,.18,i*.11,"triangle"));
 const pop = () => tone(300,800,.12);
 function noise(length, delay) {
   const b = audio.createBuffer(1, audio.sampleRate*length, audio.sampleRate), d = b.getChannelData(0);
@@ -226,6 +227,7 @@ function show(expression="smile") {
 
 // Small things that burst out of the animal: hearts, notes, bubbles, sneeze bits.
 function burst(symbol, color) {
+  if (window.Evening?.dusk()) return;
   const at = stage.getBoundingClientRect();
   for (let i = 0; i < 8; i++) {
     const bit = document.createElement("div");
@@ -244,7 +246,7 @@ function burst(symbol, color) {
 const HAPPY = [
   ["shut","hop",   () => { yay(); burst("\u2665","#ff4f7b"); }],
   ["shut","spin",  () => { yay(); burst("\u2605","#ffb300"); }],
-  ["shut","dance", () => { [392,523,392,659,523,784].forEach((f,i) => tone(f,f,.14,i*.14,"triangle")); burst("\u266a","#7b3fe4"); }],
+  ["shut","dance", () => { if (window.Evening?.dusk()) return Evening.soft(); [392,523,392,659,523,784].forEach((f,i) => tone(f,f,.14,i*.14,"triangle")); burst("\u266a","#7b3fe4"); }],
   ["open","hop",   () => { tone(130,55,.6,0,"sawtooth"); burst("\u25cb","#fff"); }] // burp
 ];
 const FUNNY = [
@@ -334,6 +336,7 @@ async function tapSpot(spot) {
     await react(FUNNY);
   } else {
     await react(HAPPY);
+    window.Evening?.roundEnd();
     stage.classList.add("gone");
     await wait(550);
     index = nextAnimal();
@@ -377,5 +380,6 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 <script src="makeover.js"></script>
 <script src="cooking.js"></script>
 <script src="sorter.js"></script>
+<script src="evening.js"></script>
 </body>
 </html>

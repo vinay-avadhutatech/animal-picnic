@@ -299,6 +299,7 @@
     clearTimeout(idle);
     yay(); burst("★", "#ffb300"); burst("♥", "#ff4f7b");
     for (const jar of jars) restart(jar.button, "yes");
+    window.Evening?.roundEnd();
     await wait(2600);
     if (mine !== run) return;
     round = Math.min(round + 1, ROUNDS.length - 1);

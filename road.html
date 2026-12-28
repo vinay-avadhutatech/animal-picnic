@@ -54,7 +54,7 @@ function tone(freq, delay=0, length=.15, type="square") {
   o.connect(v).connect(audio.destination); o.start(t); o.stop(t + length + .02);
 }
 const honk = () => { tone(392); tone(392, .2); };
-const cheer = () => [523,659,784,1047,784,1047].forEach((f,i) => tone(f, i*.13, .2, "triangle"));
+const cheer = () => window.Evening?.dusk() ? Evening.soft() : [523,659,784,1047,784,1047].forEach((f,i) => tone(f, i*.13, .2, "triangle"));
 
 function spawn() {
   // two animals, then one other car
@@ -89,7 +89,7 @@ function update(dt) {
     if (!t.car && !t.done && t.z <= CAR_Z + .02 && Math.abs(t.x - carLane) < .5) {
       t.done = true; riders.push(t.face); hop = 1;
       tone(660); tone(880, .12);
-      if (riders.length === SEATS) { party = 4; cheer(); }
+      if (riders.length === SEATS) { party = 4; cheer(); window.Evening?.roundEnd(); }
     }
   }
   // a missed animal simply comes round again later
@@ -188,14 +188,15 @@ function drawParty() {
   g.fillStyle = "rgba(255,247,232,.93)"; g.fillRect(0, 0, W, H);
   emoji("🧺", W/2, H*.45, H*.3);
   riders.forEach((f, i) => emoji(f, W/2 + (i-2)*W*.14, H*.8 - Math.abs(Math.sin(party*5 + i))*H*.1, H*.2));
-  for (let i = 0; i < 24; i++) emoji(i % 2 ? "⭐" : "🎈", (i*137) % W, (i*71 + (4-party)*110) % H, 26);
+  if (!window.Evening?.dusk()) for (let i = 0; i < 24; i++) emoji(i % 2 ? "⭐" : "🎈", (i*137) % W, (i*71 + (4-party)*110) % H, 26);
 }
 
 let last = null;
 function frame(now) {
   const dt = last === null ? 0 : Math.min((now - last) / 1000, .1);
   last = now;
-  update(dt); draw();
+  if (!window.Evening?.asleep()) update(dt);
+  draw();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -251,5 +252,6 @@ canvas.addEventListener("click", async ev => {
   addEventListener("devicemotion", onMotion);
 });
 </script>
+<script src="evening.js"></script>
 </body>
 </html>
