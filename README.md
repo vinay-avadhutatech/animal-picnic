@@ -1,6 +1,6 @@
 # Animal Picnic
 
-A game for a 3 year old: feed the animals, paint them, drive the animal taxi, wash muddy animals, run through the forest, give a cartoon girl a makeover, cook a dish from shopping to serving, or pour colours into matching jars. No ads, purchases, tracking or links.
+A game for a 3 year old: feed the animals, paint them, drive the animal taxi, wash muddy animals, run through the forest, count out food, spot patterns, give a cartoon girl a makeover, cook a dish from shopping to serving, or pour colours into matching jars. No ads, purchases, tracking or links.
 
 **Play:** https://vinay-avadhutatech.github.io/avani-games/
 
