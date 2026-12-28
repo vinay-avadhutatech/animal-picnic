@@ -208,15 +208,20 @@ function onMotion(ev) {
   const next = Run.laneFromTilt(lean, zone);
   if (next !== zone) { zone = next; Run.steer(state, zone - state.lane); }
 }
-// Tilt starts at the first touch. iPhone only asks for motion access from a click.
-canvas.addEventListener("click", async () => {
-  if (asked) return;
-  asked = true;
+// Tilt starts as the game opens. If iPhone still wants a tap, the first one asks.
+async function startTilt() {
   if (needsPermission) {
     const answer = await DeviceMotionEvent.requestPermission().catch(() => "denied");
     if (answer !== "granted") return;
   }
+  asked = true;
   addEventListener("devicemotion", onMotion);
+}
+startTilt();
+canvas.addEventListener("click", () => {
+  if (asked) return;
+  asked = true;
+  startTilt();
 });
 </script>
 <script src="evening.js"></script>

@@ -236,20 +236,24 @@ function stopTilt() {
   removeEventListener("devicemotion", onMotion);
   tilting = false; lean = null;
 }
-// Tilt starts at the first touch. iPhone only asks for motion access from a click.
-canvas.addEventListener("click", async ev => {
-  const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
-  const onSwitch = Math.hypot(x - tx, y - ty) < 34;
-  if (tilting) { if (onSwitch) stopTilt(); return; }
-  if (asked && !onSwitch) return;
-  asked = true;
+// Tilt starts as the game opens. If iPhone still wants a tap, the first one asks.
+async function startTilt() {
   if (needsPermission) {
     const answer = await DeviceMotionEvent.requestPermission().catch(() => "denied");
     if (answer !== "granted") return;
   }
   if (tilting) return;
-  tilting = true; zone = 1;
+  asked = tilting = true; zone = 1;
   addEventListener("devicemotion", onMotion);
+}
+startTilt();
+canvas.addEventListener("click", ev => {
+  const [x, y] = toGame(ev), [tx, ty] = tiltSpot();
+  const onSwitch = Math.hypot(x - tx, y - ty) < 34;
+  if (tilting) { if (onSwitch) stopTilt(); return; }
+  if (asked && !onSwitch) return;
+  asked = true;
+  startTilt();
 });
 </script>
 <script src="evening.js"></script>

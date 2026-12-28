@@ -166,8 +166,12 @@
   }
   choice("feed the animals", "🐰", () => { menu.classList.add("off"); show(); hide(); });
   choice("paint the animals", "🎨", () => { menu.classList.add("off"); screen.classList.add("on"); draw(); });
-  choice("drive the car", "🚗", () => { location.href = "road.html"; });
-  choice("run in the forest", "🏃", () => { location.href = "runner.html"; });
+  // iPhone only asks for motion access from a tap, so ask on the way in and tilt is on when the game opens.
+  function tiltGame(page) {
+    Promise.resolve(window.DeviceMotionEvent?.requestPermission?.()).catch(() => {}).finally(() => { location.href = page; });
+  }
+  choice("drive the car", "🚗", () => tiltGame("road.html"));
+  choice("run in the forest", "🏃", () => tiltGame("runner.html"));
 
   twice(home, () => { if (busy) return; screen.classList.remove("on"); menu.classList.remove("off"); });
   twice(back, () => { screen.classList.remove("on"); menu.classList.remove("off"); });
