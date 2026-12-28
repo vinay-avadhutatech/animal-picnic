@@ -26,7 +26,6 @@
   const css = document.createElement("style");
   css.textContent = `
     #menu button { width:min(40vw, 26vh); height:min(40vw, 26vh); font-size:min(21vw, 14vh); }
-    #menu button:nth-child(5) { grid-column:span 2; justify-self:center; }
     #cooking { position:fixed; inset:0; z-index:5; display:none; flex-direction:column; gap:8px; background:#fff3d9;
                padding:calc(env(safe-area-inset-top) + 84px) 8px calc(env(safe-area-inset-bottom) + 10px); }
     #cooking.on { display:flex; }
